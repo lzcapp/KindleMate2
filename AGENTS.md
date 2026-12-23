@@ -43,8 +43,8 @@
 - 测试临时目录的前缀白名单维护在 `TestTempCleanup.OwnedPrefixes`；新增前缀漏登记会被元测试
   `TempDirPrefixTests` 拦下（仅覆盖 `Path.Combine(Path.GetTempPath(), "字面量")` 这一种写法）。
 - 视图层（Avalonia VM）行为单测够不着，靠 `--smoke` 探针 + CI 的 grep 断言覆盖；写链
-  （导入 → 导出 → 备份 → 重命名 → … → 清空 → 重导）靠 `--ops` 探针。`--smoke` 在三个平台作业都跑；
-  `--ops` **目前只接 Windows 作业**（跨平台产物逐行一致性未验证，未接 ubuntu/macOS）。
+  （导入 → 导出 → 备份 → 重命名 → … → 清空 → 重导）靠 `--ops` 探针。`--smoke` / `--ops`
+  在三个平台作业都跑；`--ops` 报告统一由 `scripts/check-ops-report.sh` 校验。
 
 ## 许可证
 

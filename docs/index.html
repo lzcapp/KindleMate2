@@ -367,8 +367,8 @@
 
       <article class="card">
         <h3><span class="t-zh">跨平台</span><span class="t-en">Cross-platform</span></h3>
-        <p class="t-zh">Windows / Linux / macOS 均有发布包，非 Windows 除设备同步外功能完整。</p>
-        <p class="t-en">Release packages for Windows, Linux and macOS; on non-Windows everything works except device sync.</p>
+        <p class="t-zh">Windows / Linux / macOS 均有发布包，三平台设备同步均支持 USB 大容量存储 + MTP。</p>
+        <p class="t-en">Release packages for Windows, Linux and macOS; device sync supports USB mass storage + MTP on all three.</p>
       </article>
     </div>
   </section>
@@ -711,12 +711,12 @@ dotnet test  KindleMate2.Tests/KindleMate2.Tests.csproj</code></pre>
         <p class="t-zh">
           <code>--smoke &lt;db&gt;</code> 只读自检：列表 / 详情 / 统计 / 关于 / 设置 / 搜索 / 多语言<br>
           <code>--ops &lt;db&gt; …</code> 写操作端到端：导入 → 导出 → 备份 → 重命名 → 删除 → 清理 → 重建 → 清空<br>
-          单元测试跨平台 TFM 运行；CI 覆盖 windows 全量构建 + ubuntu / macOS 构建、单测与启动自检
+          单元测试跨平台 TFM 运行；CI 覆盖 windows 全量构建 + ubuntu / macOS 构建、单测，及三平台 --smoke / --ops 自检
         </p>
         <p class="t-en">
           <code>--smoke &lt;db&gt;</code> read-only self-check: list / detail / stats / about / settings / search / localization<br>
           <code>--ops &lt;db&gt; …</code> end-to-end write ops: import → export → backup → rename → delete → clean → rebuild → empty<br>
-          Unit tests run on cross-platform TFMs; CI covers a full Windows build plus ubuntu / macOS build, tests and launch checks
+          Unit tests run on cross-platform TFMs; CI covers a full Windows build plus ubuntu / macOS build and tests, with --smoke / --ops checks on all three platforms
         </p>
       </article>
 
