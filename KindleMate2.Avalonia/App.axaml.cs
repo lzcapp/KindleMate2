@@ -176,7 +176,7 @@ public partial class App : global::Avalonia.Application {
         try {
             var owner = (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
             if (owner != null) {
-                _ = AppDialog.AlertAsync(owner, Strings.Error, ex.Message);
+                _ = AppDialog.AlertAsync(owner, Strings.Error, MessageHelper.Describe(ex));
             }
         } catch {
             // 弹窗失败同样不能再抛

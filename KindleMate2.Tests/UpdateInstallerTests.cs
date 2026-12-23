@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Xunit;
 using KindleMate2.Application.Services;
+using KindleMate2.Shared.Errors;
 
 namespace KindleMate2.Tests;
 
@@ -79,7 +80,7 @@ public sealed class UpdateInstallerTests : IDisposable {
         var bogus = Path.Combine(_work, "pkg.rar");
         File.WriteAllText(bogus, "x");
 
-        Assert.Throws<NotSupportedException>(() => UpdateInstaller.Extract(bogus, Path.Combine(_work, "out")));
+        Assert.Throws<UserFacingException>(() => UpdateInstaller.Extract(bogus, Path.Combine(_work, "out")));
     }
 
     // ————————————————————— 脚本内容 —————————————————————
@@ -288,17 +289,17 @@ public sealed class UpdateInstallerTests : IDisposable {
         }
 
         // ② 哈希不匹配(包被篡改)→ 中止。用合法的 64 位 hex,确保走的是"比对不符"而非"清单非法"。
-        await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateInstaller.DownloadAsync(
+        await Assert.ThrowsAsync<UserFacingException>(() => UpdateInstaller.DownloadAsync(
             new UpdateAsset("pkg.zip", url, payload.Length, sums),
             null, new HttpClient(new ChecksumHandler(payload, HashB + "  pkg.zip\n"))));
 
         // ③ 清单里没有该文件 → 中止(不静默放行)
-        await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateInstaller.DownloadAsync(
+        await Assert.ThrowsAsync<UserFacingException>(() => UpdateInstaller.DownloadAsync(
             new UpdateAsset("pkg.zip", url, payload.Length, sums),
             null, new HttpClient(new ChecksumHandler(payload, HashB + "  other.zip\n"))));
 
         // ④ 发布页没有 SHA256SUMS 资产 → **失败关闭**:不装没校验过的字节
-        await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateInstaller.DownloadAsync(
+        await Assert.ThrowsAsync<UserFacingException>(() => UpdateInstaller.DownloadAsync(
             new UpdateAsset("pkg.zip", url, payload.Length),
             null, new HttpClient(new ChecksumHandler(payload, null))));
     }
@@ -310,7 +311,7 @@ public sealed class UpdateInstallerTests : IDisposable {
     [InlineData("..")]
     [InlineData(".")]
     public async Task DownloadAsync_RejectsUnsafeAssetNames(string name) {
-        await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateInstaller.DownloadAsync(
+        await Assert.ThrowsAsync<UserFacingException>(() => UpdateInstaller.DownloadAsync(
             new UpdateAsset(name, "https://example.test/x", 1)));
     }
 
@@ -328,7 +329,7 @@ public sealed class UpdateInstallerTests : IDisposable {
         UpdateInstaller.TempRoot = root;
         try {
             // 没有 SHA256SUMS → 校验阶段抛异常
-            await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateInstaller.DownloadAsync(
+            await Assert.ThrowsAsync<UserFacingException>(() => UpdateInstaller.DownloadAsync(
                 new UpdateAsset("pkg.zip", "https://example.test/pkg.zip", payload.Length),
                 null, new HttpClient(new ChecksumHandler(payload, null))));
 
@@ -381,7 +382,7 @@ public sealed class UpdateInstallerTests : IDisposable {
     [Fact]
     public void ResolveAppBundlePath_WithoutAppBundle_Throws() {
         // 开发期直接跑 dll 的情形:自动替换本就不适用,应当明确报错而不是乱删目录
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<UserFacingException>(() =>
             UpdateInstaller.ResolveAppBundlePath(Path.Combine(_work, "KindleMate2.Avalonia")));
     }
 
@@ -410,7 +411,7 @@ public sealed class UpdateInstallerTests : IDisposable {
         Directory.CreateDirectory(prepared);
 
         var before = ApplyScripts();
-        var ex = Assert.Throws<InvalidOperationException>(() =>
+        var ex = Assert.Throws<UserFacingException>(() =>
             UpdateInstaller.ApplyAndRestart(prepared, Path.Combine(_work, "host", exeName), 4242));
 
         Assert.Contains("KindleMate2", ex.Message);        // 失败原因对用户可读(会被塞进"更新失败:{0}")
@@ -425,7 +426,7 @@ public sealed class UpdateInstallerTests : IDisposable {
     [InlineData(null)]
     public void EnsureInstalledLayout_RejectsNonAppExecutable(string? exeName) {
         var path = exeName is null ? null : Path.Combine(_work, "host", exeName);
-        Assert.Throws<InvalidOperationException>(() => UpdateInstaller.EnsureInstalledLayout(path));
+        Assert.Throws<UserFacingException>(() => UpdateInstaller.EnsureInstalledLayout(path));
     }
 
     /// <summary>安装形态下公开入口不抛(VM 在 PrepareAsync 之前调用它做 fail-fast)。</summary>
@@ -449,7 +450,7 @@ public sealed class UpdateInstallerTests : IDisposable {
         if (OperatingSystem.IsWindows()) {
             UpdateInstaller.EnsureInstalledLayout(legacy);   // 不抛即通过
         } else {
-            var ex = Assert.Throws<InvalidOperationException>(() => UpdateInstaller.EnsureInstalledLayout(legacy));
+            var ex = Assert.Throws<UserFacingException>(() => UpdateInstaller.EnsureInstalledLayout(legacy));
             Assert.Contains("KindleMate2", ex.Message);      // 错误文案对用户可读(沿既有口径)
         }
     }
@@ -476,7 +477,7 @@ public sealed class UpdateInstallerTests : IDisposable {
         var prepared = Path.Combine(_work, "prepared");
         Directory.CreateDirectory(prepared);
 
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<UserFacingException>(() =>
             UpdateInstaller.ApplyAndRestart(prepared, string.Empty, 4242));
     }
 

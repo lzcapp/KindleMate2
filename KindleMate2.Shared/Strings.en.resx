@@ -978,4 +978,46 @@
   <data name="Ui_Menu_PurgeRecycleBin" xml:space="preserve">
     <value>Empty recycle bin</value>
   </data>
+  <data name="Ui_Error_Unexpected" xml:space="preserve">
+    <value>An unexpected error occurred. Please try again later.</value>
+  </data>
+  <data name="Error_AccessDenied" xml:space="preserve">
+    <value>You do not have permission to access this file or folder. Please check the permissions and try again.</value>
+  </data>
+  <data name="Error_DatabaseAccess" xml:space="preserve">
+    <value>Unable to access the database file. Please check whether the file is corrupted and try again later.</value>
+  </data>
+  <data name="Error_FileAccess" xml:space="preserve">
+    <value>Unable to read or write the file. Please check the disk space, permissions, or whether the file is in use by another program.</value>
+  </data>
+  <data name="Error_Network" xml:space="preserve">
+    <value>Network connection failed. Please check your network and try again.</value>
+  </data>
+  <data name="Ui_Status_OpenLinkFailed" xml:space="preserve">
+    <value>Could not open the link. Please visit the project page in your browser manually.</value>
+  </data>
+  <data name="Update_Error_InvalidAsset" xml:space="preserve">
+    <value>The update package name is invalid. The update has been canceled.</value>
+  </data>
+  <data name="Update_Error_ChecksumMissing" xml:space="preserve">
+    <value>The release page for {0} has no checksum file (SHA256SUMS), so the update cannot be verified. The update has been canceled.</value>
+  </data>
+  <data name="Update_Error_ChecksumDownloadFailed" xml:space="preserve">
+    <value>Failed to download the update checksum file. Please check your network connection and try again.</value>
+  </data>
+  <data name="Update_Error_ChecksumEntryMissing" xml:space="preserve">
+    <value>The checksum file has no entry for {0}. The update has been canceled.</value>
+  </data>
+  <data name="Update_Error_ChecksumMismatch" xml:space="preserve">
+    <value>The checksum for {0} does not match. The package may be corrupted or tampered with. The update has been canceled.</value>
+  </data>
+  <data name="Update_Error_UnsupportedArchive" xml:space="preserve">
+    <value>Unrecognized update package format. The update has been canceled.</value>
+  </data>
+  <data name="Update_Error_NotInstalledLayout" xml:space="preserve">
+    <value>The app is not running from an installed layout (executable: "{0}", expected: {1}), so it cannot update automatically. Please download the installer manually.</value>
+  </data>
+  <data name="Update_Error_NotAppBundle" xml:space="preserve">
+    <value>The app is not running from a .app bundle, so it cannot update automatically. Please download the installer manually.</value>
+  </data>
 </root>

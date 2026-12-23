@@ -978,4 +978,46 @@
   <data name="Ui_Menu_PurgeRecycleBin" xml:space="preserve">
     <value>清空回收站</value>
   </data>
+  <data name="Ui_Error_Unexpected" xml:space="preserve">
+    <value>发生未知错误，请稍后重试。</value>
+  </data>
+  <data name="Error_AccessDenied" xml:space="preserve">
+    <value>没有权限访问该文件或文件夹，请检查权限后重试。</value>
+  </data>
+  <data name="Error_DatabaseAccess" xml:space="preserve">
+    <value>无法访问数据库文件，请检查文件是否损坏，或稍后重试。</value>
+  </data>
+  <data name="Error_FileAccess" xml:space="preserve">
+    <value>无法读写文件，请检查磁盘空间、文件权限，或文件是否被其他程序占用。</value>
+  </data>
+  <data name="Error_Network" xml:space="preserve">
+    <value>网络连接失败，请检查网络后重试。</value>
+  </data>
+  <data name="Ui_Status_OpenLinkFailed" xml:space="preserve">
+    <value>无法打开链接，请手动在浏览器中访问项目主页。</value>
+  </data>
+  <data name="Update_Error_InvalidAsset" xml:space="preserve">
+    <value>更新包名称无效，已中止更新。</value>
+  </data>
+  <data name="Update_Error_ChecksumMissing" xml:space="preserve">
+    <value>{0} 的发布页缺少校验文件（SHA256SUMS），无法验证更新包，已中止更新。</value>
+  </data>
+  <data name="Update_Error_ChecksumDownloadFailed" xml:space="preserve">
+    <value>下载更新校验文件失败，请检查网络后重试。</value>
+  </data>
+  <data name="Update_Error_ChecksumEntryMissing" xml:space="preserve">
+    <value>更新校验文件中没有 {0} 的记录，已中止更新。</value>
+  </data>
+  <data name="Update_Error_ChecksumMismatch" xml:space="preserve">
+    <value>{0} 的校验值不匹配，安装包可能已损坏或被篡改，已中止更新。</value>
+  </data>
+  <data name="Update_Error_UnsupportedArchive" xml:space="preserve">
+    <value>无法识别的安装包格式，已中止更新。</value>
+  </data>
+  <data name="Update_Error_NotInstalledLayout" xml:space="preserve">
+    <value>当前不是以安装方式运行（可执行文件为“{0}”，应为 {1}），无法自动更新。请手动下载安装包。</value>
+  </data>
+  <data name="Update_Error_NotAppBundle" xml:space="preserve">
+    <value>当前不是从 .app 应用包启动，无法自动更新。请手动下载安装包。</value>
+  </data>
 </root>

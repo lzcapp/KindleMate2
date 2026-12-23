@@ -138,7 +138,7 @@ public partial class MainWindow : Window {
                 // 既有的「建库失败」路径弹框内容一个字符都不变,只有"库版本过新"才换标题。
                 var title = vm.FatalTitle.Length > 0 ? vm.FatalTitle : Strings.Create_Database_Failed;
                 await AppDialog.AlertAsync(this, Strings.Error,
-                    MessageHelper.BuildMessage(title, new Exception(error)));
+                    MessageHelper.BuildMessage(title, error));
                 Close();   // 原版此处 Environment.Exit(0)
                 return;
             }
@@ -149,7 +149,7 @@ public partial class MainWindow : Window {
             if (!ok) {
                 // 原版 RefreshData 的 catch:正文 = BuildMessage(Failed, ex),标题 = Error
                 await AppDialog.AlertAsync(this, Strings.Error,
-                    MessageHelper.BuildMessage(Strings.Failed, new Exception(error)));
+                    MessageHelper.BuildMessage(Strings.Failed, error));
             }
         }
         // 对齐原版 FrmMain_Load:备份恢复 / 删除备份的两个连续确认。
@@ -161,12 +161,14 @@ public partial class MainWindow : Window {
                 var restore = await AppDialog.ConfirmAsync(this, Strings.Confirm, Strings.Confirm_Restore_Database, Strings.Ui_Action_Ok);
                 if (restore) {
                     try { mainVm.RestoreFromBackup(backupFile); }
-                    catch (Exception ex) { await AppDialog.AlertAsync(this, Strings.Error, ex.Message); }
+                    catch (Exception ex) { await AppDialog.AlertAsync(this, Strings.Error,
+                        MessageHelper.ToUserMessage(ex, Strings.Ui_Error_Unexpected)); }
                 }
                 var deleteBackup = await AppDialog.ConfirmAsync(this, Strings.Confirm, Strings.Confirm_Delete_Backup, Strings.Ui_Action_Ok);
                 if (deleteBackup) {
                     try { mainVm.DeleteBackup(backupFile); }
-                    catch (Exception ex) { await AppDialog.AlertAsync(this, Strings.Error, ex.Message); }
+                    catch (Exception ex) { await AppDialog.AlertAsync(this, Strings.Error,
+                        MessageHelper.ToUserMessage(ex, Strings.Ui_Error_Unexpected)); }
                 }
             }
         }
@@ -1038,7 +1040,7 @@ public partial class MainWindow : Window {
                 UseShellExecute = true
             });
         } catch (Exception ex) {
-            if (Vm is { } vm) vm.StatusText = ex.Message;
+            if (Vm is { } vm) vm.StatusText = MessageHelper.ToUserMessage(ex, Strings.Ui_Status_OpenLinkFailed);
         }
     }
 }

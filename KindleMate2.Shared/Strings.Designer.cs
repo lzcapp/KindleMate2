@@ -1408,5 +1408,19 @@ namespace KindleMate2.Shared {
         public static string Ui_About_DeviceConnectionUsb => ResourceManager.GetString("Ui_About_DeviceConnectionUsb", resourceCulture);
         public static string Ui_About_DeviceConnectionMtp => ResourceManager.GetString("Ui_About_DeviceConnectionMtp", resourceCulture);
         public static string Ui_About_DeviceStorageFormat => ResourceManager.GetString("Ui_About_DeviceStorageFormat", resourceCulture);
+        public static string Ui_Error_Unexpected => ResourceManager.GetString("Ui_Error_Unexpected", resourceCulture);
+        public static string Error_AccessDenied => ResourceManager.GetString("Error_AccessDenied", resourceCulture);
+        public static string Error_DatabaseAccess => ResourceManager.GetString("Error_DatabaseAccess", resourceCulture);
+        public static string Error_FileAccess => ResourceManager.GetString("Error_FileAccess", resourceCulture);
+        public static string Error_Network => ResourceManager.GetString("Error_Network", resourceCulture);
+        public static string Ui_Status_OpenLinkFailed => ResourceManager.GetString("Ui_Status_OpenLinkFailed", resourceCulture);
+        public static string Update_Error_InvalidAsset => ResourceManager.GetString("Update_Error_InvalidAsset", resourceCulture);
+        public static string Update_Error_ChecksumMissing => ResourceManager.GetString("Update_Error_ChecksumMissing", resourceCulture);
+        public static string Update_Error_ChecksumDownloadFailed => ResourceManager.GetString("Update_Error_ChecksumDownloadFailed", resourceCulture);
+        public static string Update_Error_ChecksumEntryMissing => ResourceManager.GetString("Update_Error_ChecksumEntryMissing", resourceCulture);
+        public static string Update_Error_ChecksumMismatch => ResourceManager.GetString("Update_Error_ChecksumMismatch", resourceCulture);
+        public static string Update_Error_UnsupportedArchive => ResourceManager.GetString("Update_Error_UnsupportedArchive", resourceCulture);
+        public static string Update_Error_NotInstalledLayout => ResourceManager.GetString("Update_Error_NotInstalledLayout", resourceCulture);
+        public static string Update_Error_NotAppBundle => ResourceManager.GetString("Update_Error_NotAppBundle", resourceCulture);
     }
 }

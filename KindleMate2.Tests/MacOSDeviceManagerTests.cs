@@ -3,6 +3,7 @@ using Xunit;
 using KindleMate2.Application.Models;
 using KindleMate2.Devices.MacOS;
 using KindleMate2.Shared.Constants;
+using KindleMate2.Shared.Errors;
 using KindleMate2.Shared.Entities;
 
 namespace KindleMate2.Tests;
@@ -192,7 +193,7 @@ public sealed class MacOSDeviceManagerTests : IDisposable {
     public void SyncFileToDevice_WhenNotConnected_Throws() {
         using var manager = CreateManager();
 
-        Assert.Throws<Exception>(() =>
+        Assert.Throws<UserFacingException>(() =>
             manager.SyncFileToDevice("whatever.txt", AppConstants.ClippingsFileName));
     }
 
