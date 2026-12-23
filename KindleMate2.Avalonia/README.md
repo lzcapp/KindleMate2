@@ -27,12 +27,15 @@ Kindle Mate 2 的 **Avalonia 桌面客户端**。数据/业务层（`Shared` / `
 
 | 工程 | TFM | 说明 |
 |---|---|---|
-| `KindleMate2.Avalonia` | `net10.0-windows;net10.0` | 双 TFM。Windows 用 `WinExe`，其他平台用 `Exe` |
-| `KindleMate2.Devices.Windows` | `net10.0-windows` | Kindle 设备 USB/MTP 实现，仅 Windows TFM 引用 |
+| `KindleMate2.Avalonia` | **按宿主 OS 条件化**：非 Windows 宿主上 `net10.0`；Windows 宿主上 `net10.0-windows;net10.0` | Windows 用 `WinExe`，其他平台用 `Exe` |
+| `KindleMate2.Devices.Windows` | `net10.0-windows` | Kindle 设备 USB 盘符 + MTP(MediaDevices) 实现，仅 Windows TFM 引用 |
+| `KindleMate2.Devices.Posix` | `net10.0` | macOS / Linux 共用的设备实现（libmtp P/Invoke + libusb 只读探测 + 卷扫描） |
+| `KindleMate2.Devices.MacOS` / `KindleMate2.Devices.Linux` | `net10.0` | Posix 实现的薄壳（候选挂载根不同） |
 | 其余类库 | `net10.0` | 纯跨平台 |
 
-设备层通过 `IDeviceManager` 抽象：Windows 用真实实现，其他平台由
-`Application.Services.NullDeviceManager` 兜底（如实报告「未连接」）。
+设备层通过 `IDeviceManager` 抽象：Windows 用 `Devices.Windows`，macOS 用 `Devices.MacOS`，
+Linux 用 `Devices.Linux`（由 `Services/DatabaseSession.CreateDeviceManager` 按平台选择）；
+三者之外的平台才由 `Application.Services.NullDeviceManager` 兜底（如实报告「未连接」）。
 
 ## 构建与运行
 
@@ -50,8 +53,9 @@ dotnet build KindleMate2.Avalonia/KindleMate2.Avalonia.csproj -f net10.0 -c Debu
 ```
 
 启动后**自动使用程序当前目录下的 `KM2.dat`**：文件不存在会按当前 schema 自动建库；
-库损坏时不做预校验，直接报错。**没有"选择数据库"入口** —— 与原版行为一致。
-主题与语言偏好记录在 `%APPDATA%/KindleMate2/settings.json`。
+库损坏或结构不完整时不做自动修补，会报错（缺表时在状态栏列出缺失的表名，其余情况保留原始错误信息）。
+**没有"选择数据库"入口** —— 与原版行为一致。
+主题与语言偏好记录在系统的应用数据目录（Windows 为 `%APPDATA%\KindleMate2\settings.json`）。
 
 ## 无头自检
 
@@ -78,19 +82,20 @@ KindleMate2(.exe) --ops <db> <clippings.txt> <vocab.db> <out.txt> [旧格式库�
   测试夹具目录，仅供回归测试用）。旧数据的迁入通道是
   「管理 → 导入 Kindle Mate 数据库 / 导入 Kindle Mate 2 数据库 / 导入 KMate 数据库」——
   其中「Kindle Mate 2 数据库」是本程序**自己的**库格式（`KM2.dat`），用于把别处一份库合并进来。
-- **跨平台现状**：`net10.0` 变体可构建、可运行，除 **Kindle 设备同步**外功能完整。
+- **跨平台现状**：Windows / macOS / Linux 三个平台的 **Kindle 设备同步均已支持**
+  （USB 大容量存储 + MTP）：Windows 原生支持 MTP；macOS 包内嵌 libmtp（见根 README「第三方组件」）；
+  Linux 走系统自带的 libmtp / libusb（缺失时仅 MTP 机型不可用，USB 大容量存储照常，日志会说明原因）。
+  三者之外的平台才由 `NullDeviceManager` 兜底。
   **各平台发布包已由 `release.yml` 覆盖**（Windows 6 个 zip + Linux 4 个 tar.gz + macOS 2 个 dmg）。
-  仍待补齐的是**非 Windows 的设备支持本身**（挂载点 / libmtp）：那边由 `NullDeviceManager` 兜底，
-  所以即便有这个平台的包，设备同步也不可用。
 - **界面文案**一律走 `Shared.Strings`（简/繁/英三套），不要在 XAML / VM 里写死中文。
   新增文案需同步改 4 个 resx 并手工补 `Strings.Designer.cs` 的强类型属性。
-- **日志**：库层（`Application` / `Infrastructure` / `Devices.Windows`）一律用
+- **日志**：库层（`Application` / `Infrastructure` / `Devices.*`）一律用
   `Shared.Diagnostics.AppLog`，**不要写 `Console.WriteLine`** —— Windows 上是 `WinExe`（无控制台），
   写 Console 的消息无人接收。App 层用 `Services.FileLogSink` 注入 sink，落到**程序目录**的
   `error.log`（已被 `.gitignore` 的 `*.log` 覆盖）。
   **自检路径（`--smoke` / `--ops`）不注入文件 sink** —— 它们的日志打在 stderr，避免污染 `error.log`。
-- **CI**：`.github/workflows/build.yml` 在 windows 上跑全量构建 + 单测，在
-  ubuntu/macOS 上跑跨平台构建 + 单测 + 启动自检。
+- **CI**：`.github/workflows/build.yml` 在 windows 上跑全量构建 + 单测 + `--smoke` / `--ops` 自检，
+  在 ubuntu/macOS 上跑跨平台构建 + 单测 + `--smoke` / `--ops` 自检。
   **`release.yml`** 负责发布：`version`（版本号唯一来源）→ `publish`（Windows 6 变体 zip）→
   `publish-linux`（ubuntu 上发布 linux-x64 / linux-arm64 × 框架依赖/自包含，tar.gz）→
   `publish-macos`（macOS 上发布自包含 .app，打包成 .dmg）→ `release`。
