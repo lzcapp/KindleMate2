@@ -557,3 +557,7 @@ vite.config.ts.timestamp-*
 # 应用在仓库根直接运行时会在旁边生成库文件与导出目录 —— 含个人阅读数据,别误提交
 KM2.dat
 Exports/
+
+# 软件著作权登记材料与私有交付物 —— 含著作权人信息与登记版本源码,不入库
+/outputs/
+/deliverables/
