@@ -7,6 +7,7 @@ using KindleMate2.Shared.Constants;
 using KindleMate2.Shared.Entities;
 using MediaDevices;
 using KindleMate2.Shared.Diagnostics;
+using KindleMate2.Shared.Errors;
 using KindleMate2.Shared.Threading;
 
 namespace KindleMate2.Devices.Windows;
@@ -318,7 +319,7 @@ public class DeviceManager : IDeviceManager {
                     // 拔出后 _deviceType 若还停在 USB,Path.Combine("", "documents") 会退化成
                     // 相对路径,误读/误写本机工作目录里的文件。这里用 IsConnected 兜底。
                     if (!IsConnected) {
-                        throw new Exception(Strings.Kindle_Connect_Failed);
+                        throw new UserFacingException(Strings.Kindle_Connect_Failed);
                     }
                     progress?.Report(new OperationProgress(OperationStage.ReadingFile, 0, DeviceFileCount));
                     File.Copy(Path.Combine(documentPath, AppConstants.ClippingsFileName), backupClippingsPath);
@@ -330,13 +331,13 @@ public class DeviceManager : IDeviceManager {
                 case Device.Type.MTP: {
                     var device = FindKindleDevice();
                     if (device == null) {
-                        throw new Exception(Strings.Device_Mtp_Connect_Failed);
+                        throw new UserFacingException(Strings.Device_Mtp_Connect_Failed);
                     }
                     try {
                         device.Connect();
                         progress?.Report(new OperationProgress(OperationStage.ReadingFile, 0, DeviceFileCount));
                         if (!ReadMtpFile(device, documentPath, AppConstants.ClippingsFileName, backupClippingsPath)) {
-                            throw new Exception(Strings.Device_Clippings_Not_Found);
+                            throw new UserFacingException(Strings.Device_Clippings_Not_Found);
                         }
                         progress?.Report(new OperationProgress(OperationStage.ReadingFile, 1, DeviceFileCount));
                         // vocab.db 尽力而为:没查过词/老固件没有这个库,不该让整个导入失败。
@@ -353,7 +354,7 @@ public class DeviceManager : IDeviceManager {
                 }
                 case Device.Type.Unknown:
                 default: {
-                    throw new Exception(Strings.Kindle_Connect_Failed);
+                    throw new UserFacingException(Strings.Kindle_Connect_Failed);
                 }
             }
         } catch (Exception e) {
@@ -367,7 +368,7 @@ public class DeviceManager : IDeviceManager {
     /// </summary>
     public void SyncFileToDevice(string exportedFilePath, string targetFileName) {
         if (!IsConnected) {
-            throw new Exception(Strings.Kindle_Connect_Failed);
+            throw new UserFacingException(Strings.Kindle_Connect_Failed);
         }
         var documentPath = Path.Combine(_driveLetter, AppConstants.DocumentsPathName);
         switch (_deviceType) {
@@ -377,7 +378,7 @@ public class DeviceManager : IDeviceManager {
             case Device.Type.MTP: {
                 var device = FindKindleDevice();
                 if (device == null) {
-                    throw new Exception(Strings.Kindle_Connect_Failed);
+                    throw new UserFacingException(Strings.Kindle_Connect_Failed);
                 }
                 try {
                     device.Connect();
@@ -475,7 +476,7 @@ public class DeviceManager : IDeviceManager {
             // 连回滚点都拿不到就先别删 —— 宁可这次写回不成功,也不让设备处于删了却传不上的中间态。
             AppLog.Write($"[DeviceManager] MTP: 无法为设备上现有文件创建回滚点,放弃本次写回:{ex}");
             try { File.Delete(rollbackPath); } catch { /* best effort */ }
-            throw new Exception(Strings.Device_Mtp_Sync_Failed);
+            throw new UserFacingException(Strings.Device_Mtp_Sync_Failed);
         }
     }
 

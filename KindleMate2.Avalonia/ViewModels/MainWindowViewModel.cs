@@ -22,6 +22,7 @@ using KindleMate2.Shared;
 using KindleMate2.Shared.Books;
 using KindleMate2.Shared.Constants;
 using KindleMate2.Shared.Diagnostics;
+using KindleMate2.Shared.Errors;
 using KindleMate2.Shared.Vocabs;
 
 namespace KindleMate2.Avalonia.ViewModels;
@@ -516,7 +517,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
 
         if (!File.Exists(databasePath)) {
             if (!DatabaseHelper.CreateDatabase(databasePath, out var exception)) {
-                return (true, false, exception.Message);
+                return (true, false, MessageHelper.ToUserMessage(exception));
             }
         }
 
@@ -549,7 +550,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
             }));
         } catch (Exception ex) {
             // 原版此处只弹一个警告框,不阻断启动
-            MigrationWarning = ex.Message;
+            MigrationWarning = MessageHelper.ToUserMessage(ex, Strings.Error_DatabaseAccess);
             OnPropertyChanged(nameof(MigrationWarning));
         }
 
@@ -667,7 +668,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
                 KindleMate2.Shared.Diagnostics.AppLog.Write(
                     $"[OpenDatabase] 数据库结构不完整,缺失的表: {names}");
             } else {
-                StatusText = string.Format(CultureInfo.CurrentCulture, Strings.Ui_Status_OpenFailed, ex.Message);
+                StatusText = string.Format(CultureInfo.CurrentCulture, Strings.Ui_Status_OpenFailed,
+                    MessageHelper.Describe(ex, Strings.Error_DatabaseAccess));
             }
             // 这里刻意吞掉异常(不向上抛),因此必须自己留痕:否则该错误只会短暂出现在状态栏,
             // 用户切走就再无从查起。WinExe 下 Console.WriteLine 无处可去,走文件日志。
@@ -682,7 +684,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
     private long ReloadFromSession() {
         // 经 Strings 资源取文案:此前硬编码中文,一旦这条异常被 Ui_Status_OpenFailed 格式串
         // 带进状态栏,英文界面下就会漏出中文。
-        var session = _session ?? throw new InvalidOperationException(Strings.Ui_Status_DatabaseNotOpen);
+        var session = _session ?? throw new UserFacingException(Strings.Ui_Status_DatabaseNotOpen);
         var stopwatch = Stopwatch.StartNew();
         _allClippings = session.ClippingRepository.GetAll();
         _allLookups = session.LookupRepository.GetAll();
@@ -707,7 +709,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
         } catch (Exception ex) {
             // 这里必须捕获:ReloadAsync 由 async void 事件处理器调用,
             // 异常逃逸会直接击穿到 UI 层导致进程崩溃(库被删除/损坏时很容易触发)。
-            StatusText = string.Format(CultureInfo.CurrentCulture, Strings.Ui_Status_OpenFailed, ex.Message);
+            StatusText = string.Format(CultureInfo.CurrentCulture, Strings.Ui_Status_OpenFailed,
+                MessageHelper.ToUserMessage(ex, Strings.Error_DatabaseAccess));
         } finally {
             IsBusy = false;
             NotifyCounts();
@@ -800,8 +803,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
                     ? new OperationResult(true, string.Empty, string.Empty, FeedbackKind.Silent)
                     : new OperationResult(true, successTitle, result);
         } catch (Exception ex) {
-            return new OperationResult(false, failureTitle,
-                $"{failureTitle}{Environment.NewLine}{ex.InnerException?.Message ?? ex.Message}");
+            return new OperationResult(false, failureTitle, MessageHelper.BuildMessage(failureTitle, ex));
         } finally {
             // 一次性:只在本次操作内有效,别让一次删除把行位置"粘"到之后每一次重建上
             // (否则用户之后改搜索词、切排序,列表都会莫名其妙停在当初那个索引)。
@@ -844,7 +846,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
             Directory.CreateDirectory(importDir);
             // 设备→本地这一步此前完全没有进度(整文件传输,大库上有可感知耗时),现在按「第几个文件」上报
             if (!session.DeviceManager.ImportFilesFromDevice(clippingsFile, wordsFile, out var failure, ProgressReporter)) {
-                throw failure ?? new InvalidOperationException(Strings.Import_Failed);
+                throw failure ?? new UserFacingException(Strings.Import_Failed);
             }
             return session.ImportManager.Import(clippingsFile, wordsFile, ProgressReporter);
         }, true, Strings.Successful, Strings.Import_Failed);
@@ -1051,7 +1053,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
             // 标注文本副本只在确有标注时产出;纯生词库也应能完成数据库备份(不再报「无数据可备份」)。
             if (hasClippings && !session.ExportManager.BackupClippings(out var exception)) {
                 return new OperationResult(false, Strings.Error,
-                    MessageHelper.BuildMessage(Strings.Backup_Clippings_Failed, exception!));
+                    MessageHelper.BuildMessage(Strings.Backup_Clippings_Failed, exception));
             }
 
             return new OperationResult(true, Strings.Successful,
@@ -1859,8 +1861,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
             StatusText = Strings.Ui_Update_Restarting;
             return (true, Strings.Ui_Update_Restarting);
         } catch (Exception ex) {
-            KindleMate2.Shared.Diagnostics.AppLog.Write(ex);   // 与本文件其它位置一致的全限定写法
-            var message = string.Format(CultureInfo.CurrentCulture, Strings.Ui_Update_ApplyFailed, ex.Message);
+            // ToUserMessage 会把原始异常写入日志；界面只显示友好提示，不暴露技术原文。
+            var message = string.Format(CultureInfo.CurrentCulture, Strings.Ui_Update_ApplyFailed,
+                MessageHelper.ToUserMessage(ex, Strings.Ui_Error_Unexpected));
             StatusText = message;
             return (false, message);
         } finally {

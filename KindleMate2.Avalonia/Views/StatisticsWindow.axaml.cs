@@ -170,7 +170,8 @@ public partial class StatisticsWindow : Window {
             }
         } catch (Exception ex) {
             await AppDialog.AlertAsync(this, Strings.Failed, Strings.Statistics_Screenshot_Failed);
-            SummaryText.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.Ui_Stats_SaveFailed, ex.Message);
+            SummaryText.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.Ui_Stats_SaveFailed,
+                MessageHelper.ToUserMessage(ex, Strings.Ui_Error_Unexpected));
         }
 
         await Task.CompletedTask;

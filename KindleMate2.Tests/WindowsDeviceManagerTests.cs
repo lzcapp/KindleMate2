@@ -2,6 +2,7 @@
 using KindleMate2.Devices.Windows;
 using KindleMate2.Shared;
 using KindleMate2.Shared.Entities;
+using KindleMate2.Shared.Errors;
 using Xunit;
 
 namespace KindleMate2.Tests;
@@ -69,7 +70,7 @@ public sealed class WindowsDeviceManagerTests {
     public void SyncFileToDevice_WithoutDevice_ThrowsConnectError() {
         using var manager = NewManager();
 
-        var ex = Assert.Throws<Exception>(() => manager.SyncFileToDevice("exported.txt", "My Clippings.txt"));
+        var ex = Assert.Throws<UserFacingException>(() => manager.SyncFileToDevice("exported.txt", "My Clippings.txt"));
         Assert.Equal(Strings.Kindle_Connect_Failed, ex.Message);
     }
 }

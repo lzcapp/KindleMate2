@@ -3,6 +3,7 @@ using KindleMate2.Application.Services;
 using KindleMate2.Shared;
 using KindleMate2.Shared.Constants;
 using KindleMate2.Shared.Diagnostics;
+using KindleMate2.Shared.Errors;
 using KindleMate2.Shared.Entities;
 using KindleMate2.Shared.Threading;
 
@@ -394,7 +395,7 @@ public class PosixDeviceManager : IDeviceManager {
             if (!_detectMtpDevices) {
                 // MTP 支持被关掉(测试/无 libusb 的环境):没有 USB 卷就是"没连接",
                 // 不要再去碰真实设备总线,否则同一个用例在插着设备的机器与 CI 上结论不同。
-                throw new Exception(Strings.Kindle_Connect_Failed);
+                throw new UserFacingException(Strings.Kindle_Connect_Failed);
             }
 
             return ImportFilesViaMtp(backupClippingsPath, backupWordsPath, out exception, progress);
@@ -420,7 +421,7 @@ public class PosixDeviceManager : IDeviceManager {
         if (session is null) {
             // libmtp 无法区分「没插」「没授权」「被别的 MTP 客户端占用」——三者都表现为探测不到设备,
             // 所以这里给一条把三种可能都列出来的人话提示(而不是笼统的"连接失败")。
-            exception = new Exception(Strings.Device_Mtp_Connect_Failed);
+            exception = new UserFacingException(Strings.Device_Mtp_Connect_Failed);
             return false;
         }
 
@@ -438,12 +439,12 @@ public class PosixDeviceManager : IDeviceManager {
 
         var clippings = session.FindByPath(AppConstants.DocumentsPathName, AppConstants.ClippingsFileName);
         if (clippings is not { } clippingsEntry) {
-            exception = new Exception(Strings.Device_Clippings_Not_Found);
+            exception = new UserFacingException(Strings.Device_Clippings_Not_Found);
             return false;
         }
 
         if (!session.Download(clippingsEntry.ItemId, backupClippingsPath)) {
-            exception = new Exception(string.Format(
+            exception = new UserFacingException(string.Format(
                 System.Globalization.CultureInfo.CurrentCulture,
                 Strings.Device_Clippings_Read_Failed, AppConstants.ClippingsFileName));
             return false;
@@ -486,7 +487,7 @@ public class PosixDeviceManager : IDeviceManager {
         }
 
         if (!_detectMtpDevices) {
-            throw new Exception(Strings.Kindle_Connect_Failed);
+            throw new UserFacingException(Strings.Kindle_Connect_Failed);
         }
 
         SyncFileToDeviceViaMtp(exportedFilePath, targetFileName);
@@ -506,7 +507,7 @@ public class PosixDeviceManager : IDeviceManager {
     private static void SyncFileToDeviceViaMtp(string exportedFilePath, string targetFileName) {
         using var session = MtpDeviceSession.TryOpenKindle();
         if (session is null) {
-            throw new Exception(Strings.Device_Mtp_Connect_Failed);
+            throw new UserFacingException(Strings.Device_Mtp_Connect_Failed);
         }
 
         ReplaceFileOnDevice(session, exportedFilePath, targetFileName);
@@ -520,7 +521,7 @@ public class PosixDeviceManager : IDeviceManager {
         // 只覆盖设备上已有的文件:往设备新增任意文件不是本方法承诺的能力。
         var existing = session.FindByPath(AppConstants.DocumentsPathName, targetFileName);
         if (existing is not { } target) {
-            throw new Exception(Strings.Device_Clippings_Not_Found);
+            throw new UserFacingException(Strings.Device_Clippings_Not_Found);
         }
 
         var rollbackPath = exportedFilePath + ".device-rollback";
@@ -528,7 +529,7 @@ public class PosixDeviceManager : IDeviceManager {
         if (!hasRollback) {
             // 连回滚点都拿不到就先别删 —— 宁可这次同步不成功,也不让设备处于无法恢复的中间态。
             AppLog.Write("[DeviceManager] MTP: 无法为设备上现有文件创建回滚点,放弃本次写回");
-            throw new Exception(Strings.Device_Mtp_Sync_Failed);
+            throw new UserFacingException(Strings.Device_Mtp_Sync_Failed);
         }
 
         // 只有当"恢复也失败、设备上确实少了这个文件"时才保留回滚副本 ——
@@ -536,13 +537,13 @@ public class PosixDeviceManager : IDeviceManager {
         var keepRollback = false;
         try {
             if (!session.Delete(target.ItemId)) {
-                throw new Exception(Strings.Device_Mtp_Sync_Failed);
+                throw new UserFacingException(Strings.Device_Mtp_Sync_Failed);
             }
 
             // 沿用原文件的类型与父目录,避免在设备上换一个"陌生人"。
             if (!session.Upload(exportedFilePath, targetFileName, target.ParentId, session.StorageId, target.FileType)) {
                 keepRollback = !RestoreRollback(session, rollbackPath, targetFileName, target);
-                throw new Exception(Strings.Device_Mtp_Sync_Failed);
+                throw new UserFacingException(Strings.Device_Mtp_Sync_Failed);
             }
         } finally {
             if (!keepRollback) {

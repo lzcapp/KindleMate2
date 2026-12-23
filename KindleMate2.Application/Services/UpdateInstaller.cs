@@ -1,9 +1,12 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using KindleMate2.Shared;
 using KindleMate2.Shared.Diagnostics;
+using KindleMate2.Shared.Errors;
 
 namespace KindleMate2.Application.Services;
 
@@ -59,7 +62,8 @@ public static class UpdateInstaller {
         // 这里直接拒绝(正常资产名从不含分隔符;UpdateChecker 侧共用同一处判定)。
         // 先校验再建目录 —— 非法名一个临时目录都不该落。
         if (!UpdateAsset.IsSafeName(asset.Name)) {
-            throw new InvalidOperationException($"非法的资产名(含路径分隔符或相对段):{asset.Name}");
+            AppLog.Write($"[UpdateInstaller] 非法的资产名(含路径分隔符或相对段):{asset.Name}");
+            throw new UserFacingException(Strings.Update_Error_InvalidAsset);
         }
         var fileName = asset.Name;
 
@@ -125,20 +129,21 @@ public static class UpdateInstaller {
     private static async Task VerifyChecksumAsync(UpdateAsset asset, string filePath, HttpClient client,
         CancellationToken cancellationToken) {
         if (string.IsNullOrWhiteSpace(asset.ChecksumUrl)) {
-            throw new InvalidOperationException(
-                $"{asset.Name} 的发布页没有 SHA256SUMS,无法校验完整性,已中止更新");
+            throw new UserFacingException(string.Format(CultureInfo.CurrentCulture,
+                Strings.Update_Error_ChecksumMissing, asset.Name));
         }
 
         string checksumText;
         try {
             checksumText = await client.GetStringAsync(asset.ChecksumUrl, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) {
-            throw new InvalidOperationException($"下载校验和失败,已中止更新:{ex.Message}", ex);
+            throw new UserFacingException(Strings.Update_Error_ChecksumDownloadFailed, ex);
         }
 
         var expected = ParseExpectedHash(checksumText, asset.Name);
         if (expected is null) {
-            throw new InvalidOperationException($"SHA256SUMS 里没有 {asset.Name} 的记录,已中止更新");
+            throw new UserFacingException(string.Format(CultureInfo.CurrentCulture,
+                Strings.Update_Error_ChecksumEntryMissing, asset.Name));
         }
 
         await using var stream = File.OpenRead(filePath);
@@ -146,8 +151,9 @@ public static class UpdateInstaller {
             await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
 
         if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase)) {
-            throw new InvalidOperationException(
-                $"{asset.Name} 的 SHA-256 不匹配(期望 {expected},实际 {actual}),已中止更新");
+            AppLog.Write($"[UpdateInstaller] {asset.Name} 的 SHA-256 不匹配(期望 {expected},实际 {actual}),已中止更新");
+            throw new UserFacingException(string.Format(CultureInfo.CurrentCulture,
+                Strings.Update_Error_ChecksumMismatch, asset.Name));
         }
 
         AppLog.Write($"[UpdateInstaller] {asset.Name} SHA-256 校验通过");
@@ -221,7 +227,8 @@ public static class UpdateInstaller {
             return;
         }
 
-        throw new NotSupportedException($"不认识的安装包格式:{Path.GetFileName(archivePath)}");
+        AppLog.Write($"[UpdateInstaller] 不认识的安装包格式:{Path.GetFileName(archivePath)}");
+        throw new UserFacingException(Strings.Update_Error_UnsupportedArchive);
     }
 
     /// <summary>当前平台对应的目标形态。</summary>
@@ -283,8 +290,8 @@ public static class UpdateInstaller {
             string.Equals(name, LegacyWindowsExecutableName, StringComparison.OrdinalIgnoreCase)) {
             return;
         }
-        throw new InvalidOperationException(
-            $"当前不是以安装形态运行(可执行文件为 \"{Path.GetFileName(executablePath)}\",不是 {AppExecutableName}),无法自动替换;请手动下载安装包更新");
+        throw new UserFacingException(string.Format(CultureInfo.CurrentCulture,
+            Strings.Update_Error_NotInstalledLayout, Path.GetFileName(executablePath), AppExecutableName));
     }
 
     /// <summary>
@@ -364,7 +371,7 @@ public static class UpdateInstaller {
             directory = directory.Parent;
         }
 
-        throw new InvalidOperationException("当前不是从 .app 包启动的,无法自动替换");
+        throw new UserFacingException(Strings.Update_Error_NotAppBundle);
     }
 
     /// <summary>

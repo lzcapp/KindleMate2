@@ -1,6 +1,7 @@
 using KindleMate2.Application.Models;
 using KindleMate2.Shared;
 using KindleMate2.Shared.Entities;
+using KindleMate2.Shared.Errors;
 
 namespace KindleMate2.Application.Services;
 
@@ -36,12 +37,12 @@ public sealed class NullDeviceManager : IDeviceManager {
 
     public bool ImportFilesFromDevice(string backupClippingsPath, string backupWordsPath, out Exception? exception,
         IProgress<OperationProgress>? progress = null) {
-        exception = new PlatformNotSupportedException(Strings.Device_Platform_Not_Supported);
+        exception = new UserFacingException(Strings.Device_Platform_Not_Supported);
         return false;
     }
 
     public void SyncFileToDevice(string exportedFilePath, string targetFileName) =>
-        throw new PlatformNotSupportedException(Strings.Device_Platform_Not_Supported);
+        throw new UserFacingException(Strings.Device_Platform_Not_Supported);
 
     public void Dispose() {
         // 无需释放资源
