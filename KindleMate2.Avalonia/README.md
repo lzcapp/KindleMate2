@@ -53,7 +53,7 @@ dotnet build KindleMate2.Avalonia/KindleMate2.Avalonia.csproj -f net10.0 -c Debu
 ```
 
 启动后**自动使用程序当前目录下的 `KM2.dat`**：文件不存在会按当前 schema 自动建库；
-库损坏或结构不完整时不做自动修补，会报错（缺表时在状态栏列出缺失的表名，其余情况保留原始错误信息）。
+库损坏或结构不完整时不做自动修补，会给出本地化的友好错误提示（缺表时在状态栏列出缺失的表名；其余情况按异常类别提示，原始异常只写入日志）。
 **没有"选择数据库"入口** —— 与原版行为一致。
 主题与语言偏好记录在系统的应用数据目录（Windows 为 `%APPDATA%\KindleMate2\settings.json`）。
 
