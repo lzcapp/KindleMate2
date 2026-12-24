@@ -14,6 +14,17 @@
 )](README.md) &ensp; [![English](https://img.shields.io/badge/README-English-blue?style=for-the-badge
 )](#)
 
+## Why Kindle Mate 2
+
+- **Free and open source**: GPL-3.0, no paywall and no feature gating.
+- **No usage limits**: highlights, vocabulary and lookups live in a local SQLite file (`KM2.dat`) with no count limits.
+- **No account required**: no sign-up or login, and no cloud service dependency.
+- **Three desktop platforms**: native packages for Windows, macOS and Linux.
+- **Local data**: books, highlights and vocabulary stay on your computer; only the update check and dictionary lookups use the network — see "Network access" below for when and what is sent.
+- **KMate migration**: built-in one-click import of KMate's `km3.dat`; merges with de-duplication, never overwrites the current library, and leaves the source file untouched (see "Migrating from KMate" below).
+
+If you use KMate and run into capacity limits, platform-specific payment, or want to use Linux, you can bring your existing data over directly.
+
 ## System Requirements
 
 - **Windows**: `Windows 10 1809` or later (required by .NET 10) — `KindleMate2_{arm64,x64,x86}[_runtime].zip`
@@ -88,6 +99,28 @@ clippings and vocabulary carry over, with nothing to import or reconfigure.
 > keeps them in the platform's application-data directory (on Windows: `%APPDATA%\KindleMate2\settings.json`).
 > You will need to pick them once more.
 
+## Migrating from KMate
+
+![Diagram: km3.dat → Kindle Mate 2 → KM2.dat, merged and de-duplicated, data stays local](docs/images/kmate-migration.svg)
+
+The top bar in the app has a prominent **Migrate from KMate** button (Manage → Import KMate Database opens the same flow):
+
+1. **Find `km3.dat`**: quit KMate completely, then locate `km3.dat` in KMate's data directory (or its program folder).
+2. **Choose the file**: click "Migrate from KMate" to read the illustrated guide, then "Choose km3.dat and migrate". Kindle Mate 2 only reads the source file and leaves it untouched, and keeps a copy under `Imports` in the data directory.
+3. **Merge and de-duplicate**: highlights (with original lines), vocabulary and lookups are merged into the current library; duplicates are skipped and deleted words are not brought back.
+4. **Review the result**: open Manage → Data safety & import history (or Data safety at the bottom of the sidebar) to see this batch, its source file and counts.
+
+> Migration **merges** instead of overwriting: existing data in the current library is kept. We recommend a manual backup via Manage → Backup before migrating.
+
+## Data safety & long-term preservation
+
+Reading data is worth keeping. Kindle Mate 2 provides the following protections and traceability, and Manage → Data safety & import history shows the current status in the app:
+
+- **Recycle bin**: deleted **highlights** go to the recycle bin first and can be restored at any time; only "Empty recycle bin" is irreversible. Deleted words are not restorable.
+- **No resurrection of deleted items**: deleted words and lookups keep a tombstone in the library, so re-importing the same file will not bring them back.
+- **Automatic backups on exit**: every exit writes a backup of the current library to `Backups/OnExit` (under the data directory), keeping the latest 3; manual and pre-maintenance backups stay in `Backups`.
+- **Import provenance**: every import records its source type, source path, time, parsed and inserted counts, so you can tell where data came from.
+
 ## Building
 
 Requires .NET SDK 10 or later (Avalonia 12's XAML source generator needs Roslyn ≥ 4.14;
@@ -119,16 +152,18 @@ and the headless self-checks.
 - [x] Import Vocabulary List (`vocab.db`)
 - [x] Import Kindle Mate Database (migrate an old library)
 - [x] Import Kindle Mate 2 Database (`KM2.dat` — merge another library into the current one)
-- [x] Import KMate Database (`km3.dat`)
+- [x] One-click migration from KMate (`km3.dat`): prominent top-bar entry + illustrated guide, merges with de-duplication without touching the source file
 - [x] Import from a connected Kindle device (highlights + vocabulary)
 - [x] Sync to a connected Kindle device
 - [x] About window shows connected-device info (connection / volume path / firmware / storage)
 - [x] Edit Highlights
 - [x] Rename words (renaming merges all lookups of that word; a name clash is merged silently)
 - [x] Delete (single / whole book / single word); the **recycle bin** restores **highlight** deletions (deleted words cannot be restored)
+- [x] No resurrection of deleted items (tombstones keep re-imported files from bringing deleted words and lookups back)
+- [x] Data safety & import history panel (recycle-bin count, tombstones, exit backups, import provenance)
 - [x] Rename books (title + author)
 - [x] Share a selected highlight as an image (PNG share card)
-- [x] Clean / Rebuild / Backup / Clear database
+- [x] Clean / Rebuild / Backup / Clear database; automatic backup to `Backups/OnExit` on exit (keeps the latest 3)
 - [x] Export Function (Markdown / CSV / JSON / Obsidian vault; CSV importable to Anki; Anki deck `.apkg` you can drag straight into Anki)
 - [x] Statistics Function
 - [x] Night Mode (Dark Mode)
