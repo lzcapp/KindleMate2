@@ -465,12 +465,34 @@ public partial class MainWindow : Window {
         await ShowResultAsync(await vm.ImportKm2DatabaseAsync(path));
     }
 
-    private async void OnMenuImportKmateDatabase(object? sender, RoutedEventArgs e) {
+    private async void OnMenuImportKmateDatabase(object? sender, RoutedEventArgs e) =>
+        await MigrateFromKmateAsync();
+
+    /// <summary>
+    /// 顶栏显眼的「从 KMate 迁移」入口：先展示图文指南，确认后再选 km3.dat 并复用既有导入逻辑。
+    /// 菜单项「管理 → 导入 KMate 数据库」也走同一路径，保证两处体验一致。
+    /// </summary>
+    private async void OnMigrateFromKmate(object? sender, RoutedEventArgs e) =>
+        await MigrateFromKmateAsync();
+
+    private async Task MigrateFromKmateAsync() {
         if (Vm is not { } vm) return;
+        if (!await KmateMigrationWindow.ShowAsync(this)) return;
         var path = await PickFileAsync(Strings.Ui_Pick_KmateDatabase, Strings.Ui_FileType_KmateDatabase, new[] { "*.dat", "*.db" });
         if (path == null) return;
         await ShowResultAsync(await vm.ImportKmateDatabaseAsync(path));
     }
+
+    private async Task OpenDataSafetyAsync() {
+        var vm = await Task.Run(() => DataSafetyViewModel.Load(Vm?.Session));
+        await new DataSafetyWindow(vm).ShowDialog(this);
+    }
+
+    private async void OnMenuDataSafety(object? sender, RoutedEventArgs e) =>
+        await OpenDataSafetyAsync();
+
+    private async void OnOpenDataSafety(object? sender, TappedEventArgs e) =>
+        await OpenDataSafetyAsync();
 
     // —— 通用操作反馈(严格按原版语义弹框) ——
 

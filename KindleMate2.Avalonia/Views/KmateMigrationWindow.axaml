@@ -1,0 +1,105 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:KindleMate2.Avalonia.ViewModels"
+        xmlns:shared="using:KindleMate2.Shared"
+        x:Class="KindleMate2.Avalonia.Views.KmateMigrationWindow"
+        mc:Ignorable="d" d:DesignWidth="660" d:DesignHeight="680"
+        x:DataType="vm:KmateMigrationViewModel"
+        Title="{Binding Title}"
+        Icon="/Assets/bookmark.ico"
+        Width="660" Height="680" MinWidth="540" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+  <DockPanel>
+
+    <!-- 顶部：标题 + 价值说明 + 一条直观的文件流向图 -->
+    <Border DockPanel.Dock="Top" Background="{DynamicResource KmSurfaceBrush}"
+            BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0,0,0,1"
+            Padding="22,18">
+      <StackPanel Spacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Image Width="28" Height="28" Source="/Assets/bookmark.png"
+                 Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <TextBlock Classes="title" Text="{Binding Title}" FontSize="17" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" FontSize="12"
+                   Foreground="{DynamicResource KmTextSecondaryBrush}" />
+
+        <!-- 流向图：km3.dat → Kindle Mate 2 → KM2.dat（产品名与文件名不必翻译） -->
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto" HorizontalAlignment="Center" Margin="0,2,0,0">
+          <Border Grid.Column="0" CornerRadius="7" Padding="14,7"
+                  Background="{DynamicResource KmRaisedBrush}"
+                  BorderBrush="{DynamicResource KmBorderStrongBrush}" BorderThickness="0.5">
+            <TextBlock Text="km3.dat" FontSize="12" FontWeight="SemiBold" />
+          </Border>
+          <TextBlock Grid.Column="1" Text="→" FontSize="16" Margin="12,0"
+                     Foreground="{DynamicResource KmTextTertiaryBrush}" VerticalAlignment="Center" />
+          <Border Grid.Column="2" CornerRadius="7" Padding="14,7"
+                  Background="{DynamicResource KmAccentSoftBrush}">
+            <TextBlock Text="Kindle Mate 2" FontSize="12" FontWeight="SemiBold"
+                       Foreground="{DynamicResource KmAccentBrush}" />
+          </Border>
+          <TextBlock Grid.Column="3" Text="→" FontSize="16" Margin="12,0"
+                     Foreground="{DynamicResource KmTextTertiaryBrush}" VerticalAlignment="Center" />
+          <Border Grid.Column="4" CornerRadius="7" Padding="14,7"
+                  Background="{DynamicResource KmRaisedBrush}"
+                  BorderBrush="{DynamicResource KmBorderStrongBrush}" BorderThickness="0.5">
+            <TextBlock Text="KM2.dat" FontSize="12" FontWeight="SemiBold" />
+          </Border>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- 底部：稍后再说 / 选择 km3.dat -->
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource KmSurfaceBrush}"
+            BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0,1,0,0"
+            Padding="16,12">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <Button Grid.Column="1" Margin="0,0,8,0"
+                Content="{Binding LaterLabel}" Click="OnCancel" />
+        <Button Grid.Column="2" Classes="primary"
+                Content="{Binding PrimaryActionLabel}" Click="OnConfirm" />
+      </Grid>
+    </Border>
+
+    <!-- 四步指南（滚动，高度不足时窗口可拉伸） -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
+      <StackPanel Margin="20,16,20,18" Spacing="10">
+        <TextBlock Classes="ts" FontWeight="SemiBold" Text="{Binding StepsTitle}" Margin="4,0,0,2" />
+
+        <ItemsControl ItemsSource="{Binding Steps}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:KmateMigrationStep">
+              <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="7"
+                      Background="{DynamicResource KmSurfaceBrush}"
+                      BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0.5">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                  <Border Grid.Column="0" Width="24" Height="24" CornerRadius="12"
+                          Background="{DynamicResource KmAccentSoftBrush}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding Number}" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{DynamicResource KmAccentBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" />
+                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{DynamicResource KmTextSecondaryBrush}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Background="{DynamicResource KmAccentSoftBrush}" CornerRadius="7" Padding="12,10" Margin="0,2,0,0">
+          <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" FontSize="12" />
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

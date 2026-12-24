@@ -1020,4 +1020,136 @@
   <data name="Update_Error_NotAppBundle" xml:space="preserve">
     <value>当前不是从 .app 应用包启动，无法自动更新。请手动下载安装包。</value>
   </data>
+  <data name="Ui_Migrate_Kmate" xml:space="preserve">
+    <value>从 KMate 迁移</value>
+  </data>
+  <data name="Ui_Migrate_Kmate_Tooltip" xml:space="preserve">
+    <value>一键迁移 KMate 的 km3.dat；先看图文指南，不改动原文件</value>
+  </data>
+  <data name="Ui_Migrate_Title" xml:space="preserve">
+    <value>从 KMate 迁移到 Kindle Mate 2</value>
+  </data>
+  <data name="Ui_Migrate_Intro" xml:space="preserve">
+    <value>如果你在使用 KMate 时遇到容量限制、按平台付费，或希望在 Linux 上使用，可以把已有数据一键迁移过来。Kindle Mate 2 免费开源、无容量限制、无需账号，支持 Windows / macOS / Linux，数据保存在本机。</value>
+  </data>
+  <data name="Ui_Migrate_StepsTitle" xml:space="preserve">
+    <value>迁移步骤</value>
+  </data>
+  <data name="Ui_Migrate_Step1_Title" xml:space="preserve">
+    <value>找到 km3.dat</value>
+  </data>
+  <data name="Ui_Migrate_Step1_Body" xml:space="preserve">
+    <value>完全退出 KMate，在 KMate 的数据目录（或程序目录）中找到 km3.dat。</value>
+  </data>
+  <data name="Ui_Migrate_Step2_Title" xml:space="preserve">
+    <value>选择文件</value>
+  </data>
+  <data name="Ui_Migrate_Step2_Body" xml:space="preserve">
+    <value>点击下方「选择 km3.dat 并开始迁移」。Kindle Mate 2 只读取源文件，不会改动它，并在数据目录的 Imports 下留一份副本。</value>
+  </data>
+  <data name="Ui_Migrate_Step3_Title" xml:space="preserve">
+    <value>自动合并去重</value>
+  </data>
+  <data name="Ui_Migrate_Step3_Body" xml:space="preserve">
+    <value>标注、生词本与查询记录会合并进当前库；相同内容自动去重，已删除的生词不会被重新带回。</value>
+  </data>
+  <data name="Ui_Migrate_Step4_Title" xml:space="preserve">
+    <value>核对导入结果</value>
+  </data>
+  <data name="Ui_Migrate_Step4_Body" xml:space="preserve">
+    <value>完成后可打开「数据安全与导入记录」查看本次批次与数量；当前库原有数据会保留，不会被覆盖。</value>
+  </data>
+  <data name="Ui_Migrate_Hint" xml:space="preserve">
+    <value>迁移是合并而不是覆盖：当前库中已有的数据会保留。迁移前建议先从「管理 → 备份」手动备份一次。</value>
+  </data>
+  <data name="Ui_Migrate_SelectFile" xml:space="preserve">
+    <value>选择 km3.dat 并开始迁移</value>
+  </data>
+  <data name="Ui_Migrate_Later" xml:space="preserve">
+    <value>稍后再说</value>
+  </data>
+  <data name="Ui_Menu_DataSafety" xml:space="preserve">
+    <value>数据安全与导入记录</value>
+  </data>
+  <data name="Ui_Nav_DataSafety" xml:space="preserve">
+    <value>数据安全</value>
+  </data>
+  <data name="Ui_DataSafety_Title" xml:space="preserve">
+    <value>数据安全与导入记录</value>
+  </data>
+  <data name="Ui_DataSafety_Intro" xml:space="preserve">
+    <value>Kindle Mate 2 把数据保存在本机，并提供以下保护与追溯能力。</value>
+  </data>
+  <data name="Ui_DataSafety_RecycleBin_Title" xml:space="preserve">
+    <value>回收站</value>
+  </data>
+  <data name="Ui_DataSafety_RecycleBin_Body" xml:space="preserve">
+    <value>删除的标注先进入回收站，可随时恢复；只有「清空回收站」才真正不可逆。删除的生词不进入回收站。</value>
+  </data>
+  <data name="Ui_DataSafety_RecycleBin_Count" xml:space="preserve">
+    <value>当前可恢复标注：{0} 条</value>
+  </data>
+  <data name="Ui_DataSafety_AntiResurrect_Title" xml:space="preserve">
+    <value>防止已删内容复活</value>
+  </data>
+  <data name="Ui_DataSafety_AntiResurrect_Body" xml:space="preserve">
+    <value>已删除的生词与查询会在库中保留防重复标记（墓碑），重新导入同一份文件时不会把它们带回来。</value>
+  </data>
+  <data name="Ui_DataSafety_AntiResurrect_Count" xml:space="preserve">
+    <value>已保留防复活标记：{0} 条生词 · {1} 条查询记录</value>
+  </data>
+  <data name="Ui_DataSafety_AutoBackup_Title" xml:space="preserve">
+    <value>自动备份</value>
+  </data>
+  <data name="Ui_DataSafety_AutoBackup_Body" xml:space="preserve">
+    <value>每次退出自动备份当前库到 Backups/OnExit，只保留最近 {0} 份；手动备份与维护前备份保存在 Backups 根目录。</value>
+  </data>
+  <data name="Ui_DataSafety_AutoBackup_Count" xml:space="preserve">
+    <value>已有退出自动备份：{0} 份</value>
+  </data>
+  <data name="Ui_DataSafety_BackupPath" xml:space="preserve">
+    <value>备份目录：{0}</value>
+  </data>
+  <data name="Ui_DataSafety_OpenBackups" xml:space="preserve">
+    <value>打开备份目录</value>
+  </data>
+  <data name="Ui_DataSafety_ImportBatches_Title" xml:space="preserve">
+    <value>导入批次溯源</value>
+  </data>
+  <data name="Ui_DataSafety_ImportBatches_Body" xml:space="preserve">
+    <value>每次导入都会记录来源文件、时间、解析与新增数量，方便核对数据来自哪里。</value>
+  </data>
+  <data name="Ui_DataSafety_ImportBatches_Empty" xml:space="preserve">
+    <value>暂无导入记录</value>
+  </data>
+  <data name="Ui_DataSafety_BatchSummary" xml:space="preserve">
+    <value>解析 {0} · 新增 {1}</value>
+  </data>
+  <data name="Ui_DataSafety_BatchNoPath" xml:space="preserve">
+    <value>（未记录来源路径）</value>
+  </data>
+  <data name="Ui_DataSafety_NoSession" xml:space="preserve">
+    <value>尚未打开数据库；打开后可查看回收站与导入记录。</value>
+  </data>
+  <data name="Ui_DataSafety_Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Ui_ImportSource_KindleClippings" xml:space="preserve">
+    <value>Kindle 标注</value>
+  </data>
+  <data name="Ui_ImportSource_KindleVocab" xml:space="preserve">
+    <value>Kindle 生词本</value>
+  </data>
+  <data name="Ui_ImportSource_Km" xml:space="preserve">
+    <value>Kindle Mate 数据库</value>
+  </data>
+  <data name="Ui_ImportSource_Km2" xml:space="preserve">
+    <value>Kindle Mate 2 数据库</value>
+  </data>
+  <data name="Ui_ImportSource_Kmate" xml:space="preserve">
+    <value>KMate 数据库</value>
+  </data>
+  <data name="Ui_ImportSource_Other" xml:space="preserve">
+    <value>其他导入</value>
+  </data>
 </root>

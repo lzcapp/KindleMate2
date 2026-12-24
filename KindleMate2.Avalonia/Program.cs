@@ -6,6 +6,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using KindleMate2.Avalonia.Models;
 using KindleMate2.Avalonia.Services;
 using KindleMate2.Avalonia.ViewModels;
+using KindleMate2.Domain.Entities.KM2DB;
 using KindleMate2.Infrastructure.Helpers;
 using KindleMate2.Shared;
 using KindleMate2.Shared.Constants;
@@ -134,6 +135,12 @@ internal static class Program {
                               $" firmware={about.DeviceFirmware ?? "-"}" +
                               $" storage={about.DeviceStorage ?? "-"}" +
                               $" -> result={(deviceCoherent ? "OK" : "失败!设备段可见性与数据不一致")}");
+
+            // 「从 KMate 迁移」图文指南的步骤数据（视图层）。
+            ProbeKmateGuide(report);
+
+            // 「数据安全与导入记录」窗口的汇总数据：在独立临时库上验证真实计数与批次映射。
+            ProbeDataSafety(report);
 
             // 清洗预览的**视图层数据**。VM 在 Avalonia 工程里,单测项目不引用 Avalonia ⇒ 只能在这里钉。
             // 钉的是上一版真正翻车的那一点:被清洗掉的标点必须**单独**暴露给视图(视图靠它加删除线),
@@ -709,6 +716,90 @@ internal static class Program {
                           $" 异词异干={mixedWords}/{mixedStems}(期望 True/True)" +
                           $" 通知=[book:{bookNotified.Count} word:{wordNotified.Count} stem:{stemNotified.Count}](各期望 2,且 False→True)" +
                           $" -> result={(ok ? "OK" : "失败!列显隐判定不符合预期")}");
+    }
+
+    /// <summary>
+    /// 「从 KMate 迁移」图文指南探针：四步必须齐全且每步都有标题/正文，
+    /// 否则窗口会显示空卡片（视图层数据，单测工程不引 Avalonia）。
+    /// </summary>
+    private static void ProbeKmateGuide(System.Text.StringBuilder report) {
+        var guide = new KmateMigrationViewModel();
+        var ok = guide.IsReady
+                 && guide.Steps.Count == 4
+                 && guide.Title.Length > 0 && guide.Intro.Length > 0
+                 && guide.PrimaryActionLabel.Length > 0 && guide.LaterLabel.Length > 0
+                 && guide.Hint.Length > 0;
+        report.AppendLine($"kmate guide: steps={guide.Steps.Count}" +
+                          $" ready={guide.IsReady}" +
+                          $" -> result={(ok ? "OK" : "失败!迁移指南步骤或文案缺失")}");
+    }
+
+    /// <summary>
+    /// 「数据安全与导入记录」数据探针：在独立临时库上写入墓碑与一条 KMate 导入批次，
+    /// 验证回收站/防复活/自动备份/导入批次四段数据都能正确汇总；再验证无会话时不崩溃。
+    /// </summary>
+    private static void ProbeDataSafety(System.Text.StringBuilder report) {
+        var work = Path.Combine(Path.GetTempPath(), "km2-safety-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(work);
+        try {
+            var dbPath = Path.Combine(work, "safety.dat");
+            DatabaseHelper.CreateDatabase(dbPath, out _);
+
+            using var session = new DatabaseSession(dbPath);
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection(session.ConnectionString)) {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText =
+                    "INSERT INTO vocab (id, word_key, word, deleted_at) VALUES ('w1', 'en:apple', 'apple', '2026-01-01 00:00:00');" +
+                    "INSERT INTO lookups (word_key, usage, title, authors, timestamp, deleted_at) " +
+                    "VALUES ('en:apple', 'u', 'Book', 'A', '2026-01-01 00:00:00', '2026-01-01 00:00:00');";
+                cmd.ExecuteNonQuery();
+            }
+            const string batchPath = @"C:\kmate\data\km3.dat";
+            var batchId = session.ImportBatchRepository.Add(new ImportBatch {
+                SourceType = ImportBatch.SourceKmate,
+                SourcePath = batchPath,
+                ImportedAt = "1766400000",
+                ParsedCount = 12,
+                InsertedCount = 7
+            });
+            session.ImportBatchRepository.UpdateCounts(batchId, 12, 7);
+
+            var vm = DataSafetyViewModel.Load(session);
+            var row = vm.ImportBatches.FirstOrDefault();
+            var backupRootOk = string.Equals(
+                Path.GetFileName(vm.BackupPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
+                AppConstants.BackupsPathName, StringComparison.Ordinal);
+            var ok = vm.HasSession
+                     && vm.RecycleBinCount == 0
+                     && vm.DeletedVocabCount == 1 && vm.DeletedLookupCount == 1
+                     && vm.ExitBackupCount == 0
+                     && vm.ImportBatchCount == 1
+                     && vm.HasImportHistory
+                     && backupRootOk
+                     && vm.AutoBackupBody.Contains(AppConstants.ExitBackupKeepCount.ToString(), StringComparison.Ordinal)
+                     && row != null
+                     && row.SourceLabel == Strings.Ui_ImportSource_Kmate
+                     && row.SourcePath == batchPath
+                     && row.ImportedAt.Length > 0
+                     && row.Summary.Contains("12", StringComparison.Ordinal)
+                     && row.Summary.Contains("7", StringComparison.Ordinal);
+
+            var noSession = DataSafetyViewModel.Load(null);
+            ok = ok && !noSession.HasSession && noSession.ImportBatchCount == 0
+                     && !noSession.HasImportHistory
+                     && noSession.RecycleBinCountText.Length > 0
+                     && noSession.BackupPath.Length > 0;
+
+            report.AppendLine($"data safety: hasSession={vm.HasSession}" +
+                              $" recycle={vm.RecycleBinCount} tombstones={vm.DeletedVocabCount}/{vm.DeletedLookupCount}" +
+                              $" batches={vm.ImportBatchCount} noSessionOk={!noSession.HasSession}" +
+                              $" -> result={(ok ? "OK" : "失败!数据安全面板汇总不正确")}");
+        } catch (Exception ex) {
+            report.AppendLine($"data safety: 抛异常 {ex.GetType().Name}: {ex.Message} -> result=失败!探针异常");
+        } finally {
+            try { Directory.Delete(work, true); } catch { /* best effort */ }
+        }
     }
 
     private static KindleMate2.Domain.Entities.KM2DB.Clipping MakeClipping(string book, string content) =>

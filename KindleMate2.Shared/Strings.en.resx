@@ -1020,4 +1020,136 @@
   <data name="Update_Error_NotAppBundle" xml:space="preserve">
     <value>The app is not running from a .app bundle, so it cannot update automatically. Please download the installer manually.</value>
   </data>
+  <data name="Ui_Migrate_Kmate" xml:space="preserve">
+    <value>Migrate from KMate</value>
+  </data>
+  <data name="Ui_Migrate_Kmate_Tooltip" xml:space="preserve">
+    <value>One-click migration from KMate's km3.dat; see the illustrated guide first, original file untouched</value>
+  </data>
+  <data name="Ui_Migrate_Title" xml:space="preserve">
+    <value>Migrate from KMate to Kindle Mate 2</value>
+  </data>
+  <data name="Ui_Migrate_Intro" xml:space="preserve">
+    <value>If you use KMate and hit capacity limits, platform-specific payment, or want to use Linux, you can migrate your existing data in one step. Kindle Mate 2 is free and open source, has no capacity limits, requires no account, supports Windows / macOS / Linux, and keeps your data on this device.</value>
+  </data>
+  <data name="Ui_Migrate_StepsTitle" xml:space="preserve">
+    <value>Migration steps</value>
+  </data>
+  <data name="Ui_Migrate_Step1_Title" xml:space="preserve">
+    <value>Find km3.dat</value>
+  </data>
+  <data name="Ui_Migrate_Step1_Body" xml:space="preserve">
+    <value>Quit KMate completely, then locate km3.dat in KMate's data directory (or its program folder).</value>
+  </data>
+  <data name="Ui_Migrate_Step2_Title" xml:space="preserve">
+    <value>Choose the file</value>
+  </data>
+  <data name="Ui_Migrate_Step2_Body" xml:space="preserve">
+    <value>Click "Choose km3.dat and migrate" below. Kindle Mate 2 only reads the source file and leaves it untouched, and keeps a copy under Imports in the data directory.</value>
+  </data>
+  <data name="Ui_Migrate_Step3_Title" xml:space="preserve">
+    <value>Merge and de-duplicate</value>
+  </data>
+  <data name="Ui_Migrate_Step3_Body" xml:space="preserve">
+    <value>Highlights, vocabulary and lookups are merged into the current library; duplicates are skipped and deleted words are not brought back.</value>
+  </data>
+  <data name="Ui_Migrate_Step4_Title" xml:space="preserve">
+    <value>Review the result</value>
+  </data>
+  <data name="Ui_Migrate_Step4_Body" xml:space="preserve">
+    <value>Afterwards, open "Data safety &amp; import history" to see this batch and its counts. Existing data in the current library is kept, not overwritten.</value>
+  </data>
+  <data name="Ui_Migrate_Hint" xml:space="preserve">
+    <value>Migration merges instead of overwriting: existing data in the current library is kept. Back up manually via Manage → Backup before migrating.</value>
+  </data>
+  <data name="Ui_Migrate_SelectFile" xml:space="preserve">
+    <value>Choose km3.dat and migrate</value>
+  </data>
+  <data name="Ui_Migrate_Later" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="Ui_Menu_DataSafety" xml:space="preserve">
+    <value>Data safety &amp; import history</value>
+  </data>
+  <data name="Ui_Nav_DataSafety" xml:space="preserve">
+    <value>Data safety</value>
+  </data>
+  <data name="Ui_DataSafety_Title" xml:space="preserve">
+    <value>Data safety &amp; import history</value>
+  </data>
+  <data name="Ui_DataSafety_Intro" xml:space="preserve">
+    <value>Kindle Mate 2 keeps your data on this device and provides the protections and traceability below.</value>
+  </data>
+  <data name="Ui_DataSafety_RecycleBin_Title" xml:space="preserve">
+    <value>Recycle bin</value>
+  </data>
+  <data name="Ui_DataSafety_RecycleBin_Body" xml:space="preserve">
+    <value>Deleted highlights go to the recycle bin and can be restored at any time; only emptying the recycle bin is irreversible. Deleted words are not restorable.</value>
+  </data>
+  <data name="Ui_DataSafety_RecycleBin_Count" xml:space="preserve">
+    <value>Restorable highlights: {0}</value>
+  </data>
+  <data name="Ui_DataSafety_AntiResurrect_Title" xml:space="preserve">
+    <value>Prevent deleted items from coming back</value>
+  </data>
+  <data name="Ui_DataSafety_AntiResurrect_Body" xml:space="preserve">
+    <value>Deleted words and lookups leave a tombstone in the library, so re-importing the same file will not bring them back.</value>
+  </data>
+  <data name="Ui_DataSafety_AntiResurrect_Count" xml:space="preserve">
+    <value>Tombstones kept: {0} words · {1} lookups</value>
+  </data>
+  <data name="Ui_DataSafety_AutoBackup_Title" xml:space="preserve">
+    <value>Automatic backups</value>
+  </data>
+  <data name="Ui_DataSafety_AutoBackup_Body" xml:space="preserve">
+    <value>A backup of the current library is written to Backups/OnExit on every exit, keeping the latest {0}; manual and pre-maintenance backups stay in the Backups root.</value>
+  </data>
+  <data name="Ui_DataSafety_AutoBackup_Count" xml:space="preserve">
+    <value>Exit backups on disk: {0}</value>
+  </data>
+  <data name="Ui_DataSafety_BackupPath" xml:space="preserve">
+    <value>Backup folder: {0}</value>
+  </data>
+  <data name="Ui_DataSafety_OpenBackups" xml:space="preserve">
+    <value>Open backup folder</value>
+  </data>
+  <data name="Ui_DataSafety_ImportBatches_Title" xml:space="preserve">
+    <value>Import history &amp; provenance</value>
+  </data>
+  <data name="Ui_DataSafety_ImportBatches_Body" xml:space="preserve">
+    <value>Every import records its source file, time, parsed and inserted counts, so you can tell where the data came from.</value>
+  </data>
+  <data name="Ui_DataSafety_ImportBatches_Empty" xml:space="preserve">
+    <value>No imports recorded yet</value>
+  </data>
+  <data name="Ui_DataSafety_BatchSummary" xml:space="preserve">
+    <value>Parsed {0} · Inserted {1}</value>
+  </data>
+  <data name="Ui_DataSafety_BatchNoPath" xml:space="preserve">
+    <value>(source path not recorded)</value>
+  </data>
+  <data name="Ui_DataSafety_NoSession" xml:space="preserve">
+    <value>No database is open; open one to view the recycle bin and import history.</value>
+  </data>
+  <data name="Ui_DataSafety_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Ui_ImportSource_KindleClippings" xml:space="preserve">
+    <value>Kindle clippings</value>
+  </data>
+  <data name="Ui_ImportSource_KindleVocab" xml:space="preserve">
+    <value>Kindle vocabulary</value>
+  </data>
+  <data name="Ui_ImportSource_Km" xml:space="preserve">
+    <value>Kindle Mate database</value>
+  </data>
+  <data name="Ui_ImportSource_Km2" xml:space="preserve">
+    <value>Kindle Mate 2 database</value>
+  </data>
+  <data name="Ui_ImportSource_Kmate" xml:space="preserve">
+    <value>KMate database</value>
+  </data>
+  <data name="Ui_ImportSource_Other" xml:space="preserve">
+    <value>Other import</value>
+  </data>
 </root>

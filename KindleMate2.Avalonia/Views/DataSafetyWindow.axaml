@@ -1,0 +1,131 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:KindleMate2.Avalonia.ViewModels"
+        xmlns:shared="using:KindleMate2.Shared"
+        x:Class="KindleMate2.Avalonia.Views.DataSafetyWindow"
+        mc:Ignorable="d" d:DesignWidth="780" d:DesignHeight="680"
+        x:DataType="vm:DataSafetyViewModel"
+        Title="{Binding Title}"
+        Icon="/Assets/bookmark.ico"
+        Width="780" Height="680" MinWidth="560" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+  <DockPanel>
+
+    <Border DockPanel.Dock="Top" Background="{DynamicResource KmSurfaceBrush}"
+            BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0,0,0,1"
+            Padding="22,18">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="title" Text="{Binding Title}" FontSize="17" />
+        <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" FontSize="12"
+                   Foreground="{DynamicResource KmTextSecondaryBrush}" />
+      </StackPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource KmSurfaceBrush}"
+            BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0,1,0,0"
+            Padding="16,12">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button Grid.Column="0" Content="{Binding OpenBackupsLabel}" Click="OnOpenBackups"
+                IsVisible="{Binding HasSession}" />
+        <Button Grid.Column="2" Classes="primary" Content="{Binding CloseLabel}" Click="OnClose" />
+      </Grid>
+    </Border>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="20,16,20,20" Spacing="12">
+
+        <TextBlock Text="{Binding NoSessionHint}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource KmTextSecondaryBrush}"
+                   IsVisible="{Binding !HasSession}" />
+
+        <StackPanel Spacing="12" IsVisible="{Binding HasSession}">
+
+          <!-- 回收站 -->
+          <Border Padding="14,12" CornerRadius="7"
+                  Background="{DynamicResource KmSurfaceBrush}"
+                  BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0.5">
+            <StackPanel Spacing="5">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Grid.Column="0" Text="{Binding RecycleBinTitle}" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock Grid.Column="1" Classes="ts" Text="{Binding RecycleBinCountText}" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Text="{Binding RecycleBinBody}" TextWrapping="Wrap" FontSize="12"
+                         Foreground="{DynamicResource KmTextSecondaryBrush}" />
+            </StackPanel>
+          </Border>
+
+          <!-- 防已删内容复活 -->
+          <Border Padding="14,12" CornerRadius="7"
+                  Background="{DynamicResource KmSurfaceBrush}"
+                  BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0.5">
+            <StackPanel Spacing="5">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Grid.Column="0" Text="{Binding AntiResurrectionTitle}" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock Grid.Column="1" Classes="ts" Text="{Binding AntiResurrectionCountText}" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Text="{Binding AntiResurrectionBody}" TextWrapping="Wrap" FontSize="12"
+                         Foreground="{DynamicResource KmTextSecondaryBrush}" />
+            </StackPanel>
+          </Border>
+
+          <!-- 自动备份 -->
+          <Border Padding="14,12" CornerRadius="7"
+                  Background="{DynamicResource KmSurfaceBrush}"
+                  BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0.5">
+            <StackPanel Spacing="5">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Grid.Column="0" Text="{Binding AutoBackupTitle}" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock Grid.Column="1" Classes="ts" Text="{Binding AutoBackupCountText}" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Text="{Binding AutoBackupBody}" TextWrapping="Wrap" FontSize="12"
+                         Foreground="{DynamicResource KmTextSecondaryBrush}" />
+              <TextBlock Classes="tt" Text="{Binding BackupPathText}" TextTrimming="CharacterEllipsis"
+                         ToolTip.Tip="{Binding BackupPath}" Margin="0,2,0,0" />
+            </StackPanel>
+          </Border>
+
+          <!-- 导入批次溯源 -->
+          <Border Padding="14,12" CornerRadius="7"
+                  Background="{DynamicResource KmSurfaceBrush}"
+                  BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0.5">
+            <StackPanel Spacing="8">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding ImportHistoryTitle}" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock Text="{Binding ImportHistoryBody}" TextWrapping="Wrap" FontSize="12"
+                           Foreground="{DynamicResource KmTextSecondaryBrush}" />
+              </StackPanel>
+
+              <TextBlock Classes="tt" Text="{Binding ImportHistoryEmptyText}"
+                         IsVisible="{Binding !HasImportHistory}" />
+
+              <ItemsControl ItemsSource="{Binding ImportBatches}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ImportBatchRow">
+                    <Border Margin="0,0,0,6" Padding="10,8" CornerRadius="6"
+                            Background="{DynamicResource KmRaisedBrush}"
+                            BorderBrush="{DynamicResource KmBorderBrush}" BorderThickness="0.5">
+                      <StackPanel Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                          <TextBlock Grid.Column="0" Text="{Binding SourceLabel}" FontWeight="SemiBold" FontSize="12" />
+                          <TextBlock Grid.Column="1" Classes="ts" Text="{Binding Summary}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Classes="tt" Text="{Binding ImportedAt}" />
+                        <TextBlock Classes="tt" Text="{Binding SourcePath}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding SourcePath}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

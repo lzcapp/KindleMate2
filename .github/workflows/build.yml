@@ -245,6 +245,10 @@ jobs:
           grep -q "about runtime:.*result=OK" "$out"
           # 关于页「设备」段:未连接整段隐藏、字段为空 ⇔ 不显示(可见性与数据脱节会被这条抓住)
           grep -q "about device:.*result=OK" "$out"
+          # KMate 迁移图文指南四步齐全(视图层数据)
+          grep -q "kmate guide:.*result=OK" "$out"
+          # 「数据安全与导入记录」汇总:回收站/防复活墓碑/退出备份/导入批次
+          grep -q "data safety:.*result=OK" "$out"
           # 「搜索范围」下拉文案必须随语言重算:写成 static 字段会固化首次访问时的语言,
           # 切语言后下拉永远停在旧语言(单测工程不引 Avalonia,够不着 TypeTextMap)。
           grep -q "search types i18n:.*result=OK" "$out"
@@ -483,6 +487,10 @@ jobs:
           grep -q "context menu:.*result=OK" "$work/smoke.txt"
           grep -q "about runtime:.*result=OK" "$work/smoke.txt"
           grep -q "about device:.*result=OK" "$work/smoke.txt"
+          # KMate 迁移图文指南四步齐全(视图层数据)
+          grep -q "kmate guide:.*result=OK" "$work/smoke.txt"
+          # 「数据安全与导入记录」汇总:回收站/防复活墓碑/退出备份/导入批次
+          grep -q "data safety:.*result=OK" "$work/smoke.txt"
           # 表格模式:选中哪一行,动作就必须作用在那一行。
           # 这条探针**端到端**(建临时库 → 切表格模式 → 选中某行 → 真删 → 回查库里少了谁),
           # 不是只比属性 —— "同步写对了、但删除仍读旧源"那种半吊子修法会被它抓住。
