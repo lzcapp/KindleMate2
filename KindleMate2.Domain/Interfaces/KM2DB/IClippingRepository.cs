@@ -3,7 +3,10 @@ using KindleMate2.Shared.Entities;
 
 namespace KindleMate2.Domain.Interfaces.KM2DB {
     public interface IClippingRepository {
-        List<BookNameMapping> GetBookNameMappings();
+        List<BookNameMapping> GetBookNameMappings(bool allowMissingTable = false);
+
+        /// <summary>补充来源映射；相同来源键的目标库记录优先，不覆盖已有整理结果。</summary>
+        void ImportBookNameMappings(IEnumerable<BookNameMapping> mappings);
 
         bool RenameBook(string oldName, string newName, string newAuthor);
 

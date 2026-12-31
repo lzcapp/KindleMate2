@@ -6,9 +6,15 @@ using Microsoft.Data.Sqlite;
 
 namespace KindleMate2.Infrastructure.Repositories.KM2DB {
     public class ClippingRepository(string connectionString) : IClippingRepository {
-        public List<BookNameMapping> GetBookNameMappings() {
+        public List<BookNameMapping> GetBookNameMappings(bool allowMissingTable = false) {
             using var connection = new SqliteConnection(connectionString);
             connection.Open();
+            // 只有读取旧格式源库时允许缺表；损坏的表、连接错误等不能当作「没有映射」。
+            if (allowMissingTable) {
+                using var probe = connection.CreateCommand();
+                probe.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'book_name_mappings'";
+                if (Convert.ToInt64(probe.ExecuteScalar()) == 0) return [];
+            }
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT source_title, source_author, target_title, target_author FROM book_name_mappings";
             using var reader = command.ExecuteReader();
@@ -18,6 +24,31 @@ namespace KindleMate2.Infrastructure.Repositories.KM2DB {
                     reader.IsDBNull(3) ? null : reader.GetString(3)));
             }
             return mappings;
+        }
+
+        public void ImportBookNameMappings(IEnumerable<BookNameMapping> mappings) {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO book_name_mappings (source_title, source_author, target_title, target_author)
+                VALUES (@title, @author, @target, @targetAuthor)
+                ON CONFLICT(source_title, source_author) DO NOTHING;
+                """;
+            var title = command.Parameters.Add("@title", SqliteType.Text);
+            var author = command.Parameters.Add("@author", SqliteType.Text);
+            var target = command.Parameters.Add("@target", SqliteType.Text);
+            var targetAuthor = command.Parameters.Add("@targetAuthor", SqliteType.Text);
+            foreach (var mapping in mappings) {
+                title.Value = mapping.SourceTitle;
+                author.Value = mapping.SourceAuthor;
+                target.Value = (object?)mapping.TargetTitle ?? DBNull.Value;
+                targetAuthor.Value = (object?)mapping.TargetAuthor ?? DBNull.Value;
+                command.ExecuteNonQuery();
+            }
+            transaction.Commit();
         }
 
         public bool RenameBook(string oldName, string newName, string newAuthor) {
