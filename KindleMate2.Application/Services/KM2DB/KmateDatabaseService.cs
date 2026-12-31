@@ -62,8 +62,9 @@ namespace KindleMate2.Application.Services.KM2DB {
                 if (!KmateSourceReader.TryRead(_sourcePath, out var data, out _)) {
                     return false;
                 }
-                var bookNames = new BookNameMappingResolver(_clippingRepository.GetBookNameMappings());
                 var sourceHeaders = BookNameMappingResolver.ReadHeaders(data.OriginalClippingLines);
+                var bookNames = BookNameMappingResolver.ForImportedClippings(
+                    _clippingRepository.GetBookNameMappings(), data.Clippings, sourceHeaders);
 
                 var clippingCandidates = new List<Clipping>();
                 var lineCandidates = new List<OriginalClippingLine>();
