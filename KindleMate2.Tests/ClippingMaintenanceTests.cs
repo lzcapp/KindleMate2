@@ -502,6 +502,142 @@ public sealed class ClippingMaintenanceTests : IDisposable {
         Assert.Empty(_clippingRepo.GetBookNameMappings());
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("源库作者")]
+    public void ImportedMapping_ReconcilesExistingTargetBeforeRebuild(string author) {
+        ImportBatch(("A", "原作者", "目标旧标注", 10));
+        var existing = Assert.Single(_clippingRepo.GetAll());
+        existing.Tag = "保留标签";
+        existing.Read = 1;
+        Assert.True(_clippingRepo.Update(existing));
+        var source = CreateSourceDatabase();
+        Assert.True(source.Service.ImportKindleClippings(WriteBatch(("A", "原作者", "源库新标注", 20)), out _));
+        Assert.True(source.Clippings.RenameBook("A", "B", author));
+
+        Assert.True(ImportSourceDatabase(source.Path));
+        Assert.Equal(2, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => {
+            Assert.Equal("B", c.BookName);
+            Assert.Equal(author.Length == 0 ? "原作者" : author, c.AuthorName);
+        });
+        Assert.Equal("保留标签", _clippingRepo.GetByKey(existing.Key)!.Tag);
+        Assert.Equal(1, _clippingRepo.GetByKey(existing.Key)!.Read);
+        Assert.True(_km2.RebuildDatabase(out _));
+        Assert.Equal(2, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => Assert.Equal("B", c.BookName));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("源库作者")]
+    public void RenamedSourceWithoutOriginalLines_RecoversIdentityFromSourceMapping(string sourceAuthor) {
+        ImportBatch(("A", "原作者", "目标标注", 10));
+        Assert.True(_clippingService.RenameBook("A", "目标名", "目标作者"));
+        var source = CreateSourceDatabase();
+        Assert.True(source.Service.ImportKindleClippings(WriteBatch(("A", "原作者", "源库标注", 20)), out _));
+        Assert.True(source.Clippings.RenameBook("A", "源库名", sourceAuthor));
+        ExecuteSourceSql(source.Path, "DELETE FROM original_clipping_lines");
+
+        Assert.True(ImportSourceDatabase(source.Path));
+        Assert.True(ImportSourceDatabase(source.Path));
+        ImportBatch(("A", "原作者", "再次导入", 30));
+        Assert.Equal(3, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => {
+            Assert.Equal("目标名", c.BookName);
+            Assert.Equal("目标作者", c.AuthorName);
+        });
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("源库作者")]
+    public void PartialAliasConflict_KeepsEntireSourceBookTogether(string sourceAuthor) {
+        ImportBatch(("A", "原作者", "目标标注", 10));
+        Assert.True(_clippingService.RenameBook("A", "目标名", "目标作者"));
+        var source = CreateSourceDatabase();
+        Assert.True(source.Service.ImportKindleClippings(WriteBatch(("A", "原作者", "原名标注", 20)), out _));
+        Assert.True(source.Clippings.RenameBook("A", "B", ""));
+        Assert.True(source.Service.ImportKindleClippings(WriteBatch(("B", "原作者", "别名标注", 30)), out _));
+        Assert.True(source.Clippings.RenameBook("B", "C", sourceAuthor));
+
+        Assert.True(ImportSourceDatabase(source.Path));
+        Assert.Equal(3, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => Assert.Equal("目标名", c.BookName));
+        Assert.True(_km2.RebuildDatabase(out _));
+        ImportBatch(("A", "原作者", "原名新增", 40), ("B", "原作者", "别名新增", 50));
+        Assert.Equal(5, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => {
+            Assert.Equal("目标名", c.BookName);
+            Assert.Equal("目标作者", c.AuthorName);
+        });
+        Assert.All(_clippingRepo.GetBookNameMappings(), m => Assert.Equal("目标名", m.TargetTitle));
+    }
+
+    [Fact]
+    public void AmbiguousAliasConflict_RejectsImportWithoutChangingTarget() {
+        ImportBatch(("A", "原作者", "第一本", 10), ("B", "原作者", "第二本", 11));
+        Assert.True(_clippingService.RenameBook("A", "目标一", ""));
+        Assert.True(_clippingService.RenameBook("B", "目标二", ""));
+        var before = _clippingRepo.GetAll().Select(c => (c.Key, c.BookName, c.AuthorName)).ToArray();
+        var beforeMappings = _clippingRepo.GetBookNameMappings().OrderBy(m => m.SourceTitle).ToArray();
+        var source = CreateSourceDatabase();
+        Assert.True(source.Service.ImportKindleClippings(WriteBatch(("A", "原作者", "源库标注", 20)), out _));
+        Assert.True(source.Clippings.RenameBook("A", "B", ""));
+        Assert.True(source.Clippings.RenameBook("B", "C", ""));
+
+        Assert.False(ImportSourceDatabase(source.Path));
+        Assert.Equal(before, _clippingRepo.GetAll().Select(c => (c.Key, c.BookName, c.AuthorName)).ToArray());
+        Assert.Equal(beforeMappings, _clippingRepo.GetBookNameMappings().OrderBy(m => m.SourceTitle).ToArray());
+        Assert.Equal(2, _originalRepo.GetAll().Count);
+    }
+
+    [Fact]
+    public void SourceRenameOfTargetDisplayName_DoesNotCreateMappingChain() {
+        ImportBatch(("A", "原作者", "目标标注", 10));
+        Assert.True(_clippingService.RenameBook("A", "B", ""));
+        var source = CreateSourceDatabase();
+        Assert.True(source.Service.ImportKindleClippings(WriteBatch(("B", "原作者", "源库标注", 20)), out _));
+        Assert.True(source.Clippings.RenameBook("B", "C", ""));
+
+        Assert.True(ImportSourceDatabase(source.Path));
+        Assert.All(_clippingRepo.GetAll(), c => Assert.Equal("B", c.BookName));
+        Assert.True(_km2.RebuildDatabase(out _));
+        ImportBatch(("A", "原作者", "原名新增", 30), ("B", "原作者", "显示名新增", 40));
+        Assert.Equal(4, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => Assert.Equal("B", c.BookName));
+    }
+
+    [Fact]
+    public void ReconcileFailure_RollsBackImportedMappingsAndTargetNames() {
+        ImportBatch(("A", "原作者", "目标标注", 10));
+        var source = CreateSourceDatabase();
+        Assert.True(source.Service.ImportKindleClippings(WriteBatch(("A", "原作者", "源库标注", 20)), out _));
+        Assert.True(source.Clippings.RenameBook("A", "B", ""));
+        ExecuteSourceSql(_db, "CREATE TRIGGER reject_reconcile BEFORE UPDATE ON clippings BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+
+        Assert.False(ImportSourceDatabase(source.Path));
+        Assert.Empty(_clippingRepo.GetBookNameMappings());
+        Assert.Equal("A", Assert.Single(_clippingRepo.GetAll()).BookName);
+        Assert.Single(_originalRepo.GetAll());
+    }
+
+    [Fact]
+    public void ImportedLookup_UsesSameResolvedSourceBookAsClippings() {
+        ImportBatch(("A", "原作者", "目标标注", 10));
+        Assert.True(_clippingService.RenameBook("A", "目标名", "目标作者"));
+        var source = CreateSourceDatabase();
+        Assert.True(source.Service.ImportKindleClippings(WriteBatch(("A", "原作者", "源库标注", 20)), out _));
+        Assert.True(source.Clippings.RenameBook("A", "源库名", "源库作者"));
+        var lookups = new LookupRepository(DatabaseHelper.GetConnectionString(source.Path));
+        Assert.True(lookups.Add(new Lookup { WordKey = "en:synthetic", Timestamp = "2020-01-01 10:00:00", Title = "源库名", Authors = "源库作者" }));
+
+        Assert.True(ImportSourceDatabase(source.Path));
+        var lookup = Assert.Single(_lookupRepo.GetAll());
+        Assert.Equal("目标名", lookup.Title);
+        Assert.Equal("目标作者", lookup.Authors);
+    }
+
     // ————————————————————————— helpers —————————————————————————
 
     private (string Path, ClippingRepository Clippings, Km2DatabaseService Service) CreateSourceDatabase() {

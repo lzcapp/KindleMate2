@@ -55,16 +55,15 @@ namespace KindleMate2.Application.Services.KM2DB {
                 var kmOriginalClippingLines = _kmOriginalClippingLineRepository.GetAll();
                 // 旧 KM/KM2 源库可能没有映射表；读取时不修改源库。冲突沿用目标库优先的合并语义。
                 var sourceMappings = _kmClippingRepository.GetBookNameMappings(allowMissingTable: true);
-                _clippingRepository.ImportBookNameMappings(sourceMappings);
-                var bookNames = new BookNameMappingResolver(_clippingRepository.GetBookNameMappings());
-                var sourceHeaders = kmOriginalClippingLines
-                    .Where(line => !string.IsNullOrWhiteSpace(line.Line1))
-                    .GroupBy(line => line.Key)
-                    .ToDictionary(group => group.Key, group => MyClippingsHelper.ParseTitleAndAuthor(group.First().Line1!));
+                var targetClippings = _clippingRepository.GetAll();
+                var merge = new BookNameMappingMerge(_clippingRepository.GetBookNameMappings(), sourceMappings);
+                var renamedClippings = merge.ReconcileExisting(targetClippings);
+                _clippingRepository.ImportBookNameMappings(merge.NewMappings, renamedClippings);
+                var bookNames = merge.Resolver;
+                var sourceHeaders = BookNameMappingResolver.ReadHeaders(kmOriginalClippingLines);
                 if (kmClippings.Count > 0 || kmOriginalClippingLines.Count > 0) {
                     progress?.Report(OperationProgress.At(OperationStage.Preparing));
                     // Pre-fetch target data for O(1) in-memory dedup checks
-                    var targetClippings = _clippingRepository.GetAll();
                     var targetClippingKeys = targetClippings.Select(c => c.Key).ToHashSet();
                     // Dedup scope is per (book, author, content) — shared with the KMate km3.dat
                     // import (KmateDatabaseService / KmateDedup) so both import paths behave
@@ -88,11 +87,8 @@ namespace KindleMate2.Application.Services.KM2DB {
                             continue;
                         }
                         // 源库显示名可能已经改过。优先按原始行恢复来源身份，确保映射冲突时
-                        // 导入、重建、再导入使用同一名称；没有原始行时再按当前名称匹配。
-                        if (!sourceHeaders.TryGetValue(kmClipping.Key, out var header) ||
-                            !bookNames.Apply(kmClipping, header.Title, header.Author)) {
-                            bookNames.Apply(kmClipping, kmClipping.BookName, kmClipping.AuthorName);
-                        }
+                        // 导入、重建、再导入使用同一名称；缺少原始行时先用源库别名组恢复身份。
+                        bookNames.ApplyImported(kmClipping, sourceHeaders);
                         if (!targetClippingKeys.Contains(kmClipping.Key) &&
                             !targetClippingBookContents.Contains(KmateDedup.BookContentKey(kmClipping))) {
                             clippingsToAdd.Add(kmClipping);
@@ -160,6 +156,7 @@ namespace KindleMate2.Application.Services.KM2DB {
                         if (string.IsNullOrWhiteSpace(kmLookup.WordKey)) {
                             continue;
                         }
+                        bookNames.ApplyImported(kmLookup);
                         var pair = ComposeLookupPair(kmLookup.WordKey, kmLookup.Timestamp);
                         if (!targetLookupPairs.Contains(pair)) {
                             kmLookup.OriginBatch = originBatch;

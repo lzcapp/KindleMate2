@@ -26,7 +26,7 @@ namespace KindleMate2.Infrastructure.Repositories.KM2DB {
             return mappings;
         }
 
-        public void ImportBookNameMappings(IEnumerable<BookNameMapping> mappings) {
+        public void ImportBookNameMappings(IEnumerable<BookNameMapping> mappings, IEnumerable<Clipping>? renamedClippings = null) {
             using var connection = new SqliteConnection(connectionString);
             connection.Open();
             using var transaction = connection.BeginTransaction();
@@ -46,6 +46,18 @@ namespace KindleMate2.Infrastructure.Repositories.KM2DB {
                 author.Value = mapping.SourceAuthor;
                 target.Value = (object?)mapping.TargetTitle ?? DBNull.Value;
                 targetAuthor.Value = (object?)mapping.TargetAuthor ?? DBNull.Value;
+                command.ExecuteNonQuery();
+            }
+            // 映射和目标库已有标注的改名一起提交，不能留下「映射已变、显示名没变」的状态。
+            command.Parameters.Clear();
+            command.CommandText = "UPDATE clippings SET bookname = @title, authorname = @author WHERE key = @key";
+            var bookTitle = command.Parameters.Add("@title", SqliteType.Text);
+            var bookAuthor = command.Parameters.Add("@author", SqliteType.Text);
+            var key = command.Parameters.Add("@key", SqliteType.Text);
+            foreach (var clipping in renamedClippings ?? []) {
+                bookTitle.Value = (object?)clipping.BookName ?? DBNull.Value;
+                bookAuthor.Value = (object?)clipping.AuthorName ?? DBNull.Value;
+                key.Value = clipping.Key;
                 command.ExecuteNonQuery();
             }
             transaction.Commit();

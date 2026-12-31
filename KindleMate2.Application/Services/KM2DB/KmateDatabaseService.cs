@@ -62,6 +62,8 @@ namespace KindleMate2.Application.Services.KM2DB {
                 if (!KmateSourceReader.TryRead(_sourcePath, out var data, out _)) {
                     return false;
                 }
+                var bookNames = new BookNameMappingResolver(_clippingRepository.GetBookNameMappings());
+                var sourceHeaders = BookNameMappingResolver.ReadHeaders(data.OriginalClippingLines);
 
                 var clippingCandidates = new List<Clipping>();
                 var lineCandidates = new List<OriginalClippingLine>();
@@ -96,6 +98,7 @@ namespace KindleMate2.Application.Services.KM2DB {
                         if (string.IsNullOrEmpty(kmClipping.Content)) {
                             continue;
                         }
+                        bookNames.ApplyImported(kmClipping, sourceHeaders);
                         if (!targetClippingKeys.Contains(kmClipping.Key) &&
                             !targetBookContents.Contains(KmateDedup.BookContentKey(kmClipping))) {
                             clippingCandidates.Add(kmClipping);
@@ -140,6 +143,7 @@ namespace KindleMate2.Application.Services.KM2DB {
                         if (string.IsNullOrWhiteSpace(kmLookup.WordKey)) {
                             continue;
                         }
+                        bookNames.ApplyImported(kmLookup);
                         var pair = ComposePair(kmLookup.WordKey, kmLookup.Timestamp);
                         if (!targetLookupPairs.Contains(pair)) {
                             kmLookup.OriginBatch = originBatch;
