@@ -6,6 +6,61 @@ using Microsoft.Data.Sqlite;
 
 namespace KindleMate2.Infrastructure.Repositories.KM2DB {
     public class ClippingRepository(string connectionString) : IClippingRepository {
+        public List<BookNameMapping> GetBookNameMappings() {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT source_title, source_author, target_title, target_author FROM book_name_mappings";
+            using var reader = command.ExecuteReader();
+            var mappings = new List<BookNameMapping>();
+            while (reader.Read()) {
+                mappings.Add(new BookNameMapping(reader.GetString(0), reader.GetString(1), reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3)));
+            }
+            return mappings;
+        }
+
+        public bool RenameBook(string oldName, string newName, string newAuthor) {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.Parameters.AddWithValue("@old", oldName);
+            command.Parameters.AddWithValue("@new", newName);
+            command.Parameters.AddWithValue("@author", string.IsNullOrWhiteSpace(newAuthor) ? DBNull.Value : newAuthor);
+
+            // 不存在的书不能留下会影响未来导入的映射。
+            command.CommandText = "SELECT COUNT(*) FROM clippings WHERE bookname = @old";
+            if (Convert.ToInt64(command.ExecuteScalar()) == 0) return false;
+
+            // 连续改名直接更新所有来源的目标，不形成 A → B → C 链；空作者保留上次整理值。
+            command.CommandText = """
+                UPDATE book_name_mappings
+                SET target_title = @new, target_author = COALESCE(@author, target_author)
+                WHERE target_title = @old;
+                INSERT INTO book_name_mappings (source_title, source_author, target_title, target_author)
+                SELECT DISTINCT bookname, COALESCE(authorname, ''), @new, @author
+                FROM clippings WHERE bookname = @old
+                ON CONFLICT(source_title, source_author) DO UPDATE
+                SET target_title = excluded.target_title,
+                    target_author = COALESCE(excluded.target_author, book_name_mappings.target_author);
+                UPDATE clippings SET bookname = @new, authorname = COALESCE(@author, authorname)
+                WHERE bookname = @old;
+                """;
+            command.ExecuteNonQuery();
+            transaction.Commit();
+            return true;
+        }
+
+        public void ClearBookNameMappings() {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM book_name_mappings";
+            command.ExecuteNonQuery();
+        }
+
         public Clipping? GetByKey(string key) {
             using var connection = new SqliteConnection(connectionString);
             connection.Open();

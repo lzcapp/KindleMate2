@@ -3,6 +3,12 @@ using KindleMate2.Shared.Entities;
 
 namespace KindleMate2.Domain.Interfaces.KM2DB {
     public interface IClippingRepository {
+        List<BookNameMapping> GetBookNameMappings();
+
+        bool RenameBook(string oldName, string newName, string newAuthor);
+
+        void ClearBookNameMappings();
+
         Clipping? GetByKey(string key);
 
         Clipping? GetByKeyAndContent(string key, string content);

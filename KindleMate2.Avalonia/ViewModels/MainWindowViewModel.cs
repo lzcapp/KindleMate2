@@ -545,6 +545,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable {
                 // 软删除列 + import_batches 表(就地演进第一步)。必须在 MigrateLookupsSchemaIfNeeded 之后:
                 // 那个旧迁移重建 lookups 时用老的 5 列脚本,会抹掉 deleted_at/origin_batch。
                 DatabaseHelper.EnsureSoftDeleteSchemaIfNeeded(databasePath);
+                // #10:纯加表，旧库也必须保留改名后的来源匹配关系。
+                DatabaseHelper.EnsureBookNameMappingsSchemaIfNeeded(databasePath);
                 // 老库补建查询索引(clippings 复合索引、vocab.word_key;幂等,新建的库已由建库脚本带上)。
                 DatabaseHelper.EnsureIndexesIfNeeded(databasePath);
             }));

@@ -264,7 +264,143 @@ public sealed class ClippingMaintenanceTests : IDisposable {
         Assert.Empty(_clippingRepo.GetAll());
     }
 
+    // ————————————————————————— 改名后再次导入 (#10) —————————————————————————
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("整理后的作者")]
+    public void RenameThenImport_NewClippingsUseRenamedBook_AndOldClippingsStayDeduplicated(string author) {
+        ImportBatch(("原书名", "原作者", "旧标注", 10));
+        var oldKey = Assert.Single(_clippingRepo.GetAll()).Key;
+        Assert.True(_clippingService.RenameBook("原书名", "短书名", author));
+
+        // 重新组装服务模拟关闭再打开，确保映射不是仅存在内存中。
+        var reopened = new Km2DatabaseService(new ClippingRepository(DatabaseHelper.GetConnectionString(_db)),
+            _lookupRepo, _originalRepo, _settingRepo, _vocabRepo);
+        var file = WriteBatch(("原书名", "原作者", "旧标注", 10), ("原书名", "原作者", "新增标注", 20));
+        Assert.True(reopened.ImportKindleClippings(file, out var result));
+        Assert.Equal("1", result[KindleMate2.Shared.Constants.AppConstants.InsertedCount]);
+
+        var rows = _clippingRepo.GetAll();
+        Assert.Equal(2, rows.Count);
+        Assert.Contains(rows, c => c.Key == oldKey && c.Content == "旧标注");
+        Assert.Contains(rows, c => c.Content == "新增标注");
+        Assert.All(rows, c => {
+            Assert.Equal("短书名", c.BookName);
+            Assert.Equal(author.Length == 0 ? "原作者" : author, c.AuthorName);
+        });
+    }
+
+    [Fact]
+    public void ConsecutiveRenames_ImportOriginalAndIntermediateNames_UsesFinalName() {
+        ImportBatch(("A", "作者", "第一条", 10));
+        Assert.True(_clippingService.RenameBook("A", "B", "新作者"));
+        ImportBatch(("A", "作者", "第二条", 20));
+        Assert.True(_clippingService.RenameBook("B", "C", ""));
+        ImportBatch(("A", "作者", "第三条", 30), ("B", "新作者", "第四条", 40));
+
+        Assert.Equal(4, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => {
+            Assert.Equal("C", c.BookName);
+            Assert.Equal("新作者", c.AuthorName);
+        });
+        Assert.All(_clippingRepo.GetBookNameMappings(), m => Assert.Equal("C", m.TargetTitle));
+        Assert.True(_km2.RebuildDatabase(out _));
+        Assert.Equal(4, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => Assert.Equal("C", c.BookName));
+    }
+
+    [Fact]
+    public void RenameMapping_DoesNotMatchOtherAuthorsOrEditions() {
+        ImportBatch(("原书名", "作者", "第一条", 10));
+        Assert.True(_clippingService.RenameBook("原书名", "短书名", ""));
+        ImportBatch(("原书名", "其他作者", "其他作者的标注", 20), ("原书名 第二版", "作者", "第二版标注", 30));
+
+        Assert.Equal(3, _clippingRepo.GetAll().Count);
+        Assert.Contains(_clippingRepo.GetAll(), c => c.BookName == "原书名" && c.AuthorName == "其他作者");
+        Assert.Contains(_clippingRepo.GetAll(), c => c.BookName == "原书名 第二版");
+    }
+
+    [Fact]
+    public void ExplicitlyRenameEditionToExistingBook_BothSourcesFollowLaterRename() {
+        ImportBatch(("第一版", "作者", "第一版标注", 10), ("第二版", "作者", "第二版标注", 20));
+        Assert.True(_clippingService.RenameBook("第二版", "第一版", ""));
+        Assert.True(_clippingService.RenameBook("第一版", "整理后的书名", ""));
+        ImportBatch(("第一版", "作者", "第一版新增", 30), ("第二版", "作者", "第二版新增", 40));
+        Assert.Equal(4, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => Assert.Equal("整理后的书名", c.BookName));
+    }
+
+    [Fact]
+    public void RenameBackToOriginalName_DoesNotCreateMappingCycle() {
+        ImportBatch(("A", "作者", "标注", 10));
+        Assert.True(_clippingService.RenameBook("A", "B", ""));
+        Assert.True(_clippingService.RenameBook("B", "A", ""));
+        ImportBatch(("A", "作者", "原名称新增", 20), ("B", "作者", "中间名称新增", 30));
+        Assert.Equal(3, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => Assert.Equal("A", c.BookName));
+    }
+
+    [Fact]
+    public void ClearAllData_RemovesMappingsBeforeFreshImport() {
+        ImportBatch(("A", "作者", "标注", 10));
+        Assert.True(_clippingService.RenameBook("A", "B", ""));
+        Assert.NotEmpty(_clippingRepo.GetBookNameMappings());
+        Assert.True(_km2.DeleteAllData());
+        Assert.Empty(_clippingRepo.GetBookNameMappings());
+        ImportBatch(("A", "作者", "标注", 10));
+        Assert.Equal("A", Assert.Single(_clippingRepo.GetAll()).BookName);
+    }
+
+    [Fact]
+    public void RenameFailure_RollsBackMappingsAndClippings() {
+        ImportBatch(("A", "作者", "标注", 10));
+        using var connection = new SqliteConnection(DatabaseHelper.GetConnectionString(_db));
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "CREATE TRIGGER reject_rename BEFORE UPDATE ON clippings BEGIN SELECT RAISE(ABORT, 'test failure'); END;";
+        command.ExecuteNonQuery();
+
+        Assert.Throws<SqliteException>(() => _clippingService.RenameBook("A", "B", ""));
+        Assert.Empty(_clippingRepo.GetBookNameMappings());
+        Assert.Equal("A", Assert.Single(_clippingRepo.GetAll()).BookName);
+    }
+
+    [Fact]
+    public void ExistingDatabase_MappingMigrationIsIdempotentAndPreservesData() {
+        ImportBatch(("A", "作者", "标注", 10));
+        using (var connection = new SqliteConnection(DatabaseHelper.GetConnectionString(_db))) {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DROP TABLE book_name_mappings";
+            command.ExecuteNonQuery();
+        }
+        DatabaseHelper.EnsureBookNameMappingsSchemaIfNeeded(_db);
+        Assert.True(_clippingService.RenameBook("A", "B", ""));
+        DatabaseHelper.EnsureBookNameMappingsSchemaIfNeeded(_db);
+        ImportBatch(("A", "作者", "新增", 20));
+        Assert.Equal(2, _clippingRepo.GetAll().Count);
+        Assert.All(_clippingRepo.GetAll(), c => Assert.Equal("B", c.BookName));
+        Assert.Single(_clippingRepo.GetBookNameMappings());
+    }
+
     // ————————————————————————— helpers —————————————————————————
+
+    private void ImportBatch(params (string Book, string Author, string Content, int Location)[] entries) {
+        Assert.True(_km2.ImportKindleClippings(WriteBatch(entries), out var result), string.Join("; ", result.Values));
+    }
+
+    private string WriteBatch(params (string Book, string Author, string Content, int Location)[] entries) {
+        var file = Path.Combine(_dir, "My Clippings.txt");
+        var text = new StringBuilder();
+        foreach (var (book, author, content, location) in entries) {
+            text.AppendLine($"{book} ({author})")
+                .AppendLine($"- 您在第 1 页（位置 #{location}-{location}）的标注 | 添加于 2020年1月1日星期三 上午 10:00:00")
+                .AppendLine().AppendLine(content).AppendLine("==========");
+        }
+        File.WriteAllText(file, text.ToString(), new UTF8Encoding(false));
+        return file;
+    }
 
     /// <summary>
     /// 走**真实导入路径**造一条标注并返回它的 key。回收站相关的用例必须用这个 ——
