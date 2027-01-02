@@ -300,7 +300,7 @@ public sealed class SoftDeleteImportTests : IDisposable {
     /// lookups 是老式单列 <c>UNIQUE(timestamp)</c>、vocab 无软删两列、没有 import_batches),
     /// 灌入数据后按启动顺序(MainWindowViewModel.PrepareDatabaseAsync 里的
     /// MigrateSchemaIfNeeded → MigrateLookupsSchemaIfNeeded → EnsureSoftDeleteSchemaIfNeeded →
-    /// EnsureIndexesIfNeeded)跑一遍,验证:
+    /// EnsureBookNameMappingsSchemaIfNeeded → EnsureIndexesIfNeeded)跑一遍,验证:
     /// <list type="bullet">
     ///   <item>老数据一行不丢,且迁移后都是**活跃行**(deleted_at NULL);</item>
     ///   <item>lookups 被重建为 (word_key, timestamp) 唯一 —— 老式按 timestamp 唯一会把
@@ -328,6 +328,7 @@ public sealed class SoftDeleteImportTests : IDisposable {
         DatabaseHelper.MigrateSchemaIfNeeded(oldDb);
         DatabaseHelper.MigrateLookupsSchemaIfNeeded(oldDb);
         DatabaseHelper.EnsureSoftDeleteSchemaIfNeeded(oldDb);
+        DatabaseHelper.EnsureBookNameMappingsSchemaIfNeeded(oldDb);
         DatabaseHelper.EnsureIndexesIfNeeded(oldDb);
 
         var connStr = DatabaseHelper.GetConnectionString(oldDb);
@@ -381,6 +382,7 @@ public sealed class SoftDeleteImportTests : IDisposable {
         DatabaseHelper.MigrateSchemaIfNeeded(oldDb);
         DatabaseHelper.MigrateLookupsSchemaIfNeeded(oldDb);
         DatabaseHelper.EnsureSoftDeleteSchemaIfNeeded(oldDb);
+        DatabaseHelper.EnsureBookNameMappingsSchemaIfNeeded(oldDb);
         DatabaseHelper.EnsureIndexesIfNeeded(oldDb);
         Assert.Equal(0, vocabRepo.GetCount());
         Assert.Equal(2, lookupRepo.GetCount());

@@ -385,6 +385,7 @@ namespace KindleMate2.Application.Services.KM2DB {
             var processed = 0;
 
             var allClippings = clippingRepository.GetAll();
+            var bookNames = new BookNameMappingResolver(clippingRepository.GetBookNameMappings());
             var allClippingsKeys = allClippings.Select(c => c.Key).ToHashSet();
             // Pre-build key→contents map for O(1) dedup lookup instead of O(n) Any() per item
             var contentByKey = allClippings
@@ -445,6 +446,7 @@ namespace KindleMate2.Application.Services.KM2DB {
                     Header headerResult = MyClippingsHelper.ParseTitleAndAuthor(header);
                     clipping.BookName = headerResult.Title;
                     clipping.AuthorName = headerResult.Author;
+                    bookNames.Apply(clipping, headerResult.Title, headerResult.Author);
                 
                     Location location = MyClippingsHelper.ParseLocation(metadata);
                     clipping.PageNumber = location.Page;
@@ -875,6 +877,7 @@ namespace KindleMate2.Application.Services.KM2DB {
                 originalClippingLineRepository.DeleteAll();
                 settingRepository.DeleteAll();
                 vocabRepository.DeleteAll();
+                clippingRepository.ClearBookNameMappings();
                 return true;
             } catch (Exception e) {
                 AppLog.Write(StringHelper.GetExceptionMessage(nameof(DeleteAllData), e));

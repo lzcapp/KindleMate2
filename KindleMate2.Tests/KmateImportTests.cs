@@ -310,4 +310,123 @@ public sealed class KmateImportTests : IDisposable {
         Assert.True(lastWrite.Total > 0);
         Assert.Equal(lastWrite.Total, lastWrite.Current);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ImportKmate_UsesMappingForClippingsAndLookups_WithOrWithoutOriginalLines(bool hasOriginal) {
+        var target = NewMappedTarget("mapped-target.db");
+        var source = NewKmateDb("mapped-source.dat");
+        using (var connection = new SqliteConnection(DatabaseHelper.GetConnectionString(source))) {
+            connection.Open();
+            var title = hasOriginal ? "Source Display" : "Book A";
+            var author = hasOriginal ? "Source Author" : "Author A";
+            Execute(connection, $"INSERT INTO clippings (key, content, bookname, authorname, brieftype) VALUES ('kmate-source', 'KMate new highlight', '{title}', '{author}', 0)");
+            Execute(connection, $"INSERT INTO lookups (word_key, usage, title, authors, timestamp) VALUES ('en:synthetic', 'usage', '{title}', '{author}', '2020-01-01 10:00:00')");
+            if (hasOriginal) Execute(connection, "INSERT INTO original_clipping_lines (key, line1, line2, line3, line4, line5) VALUES ('kmate-source', 'Book A (Author A)', '- 您在第 1 页（位置 #20-20）的标注 | 添加于 2020年1月1日星期三 上午 10:00:00', '', 'KMate new highlight', '==========')");
+        }
+        var service = MappedKmateService(target.Path, source);
+        Assert.True(service.ImportFromKmateDatabase());
+        Assert.True(service.ImportFromKmateDatabase());
+        Assert.Equal(2, target.Clippings.GetAll().Count);
+        Assert.All(target.Clippings.GetAll(), c => {
+            Assert.Equal("Target Book", c.BookName);
+            Assert.Equal("Target Author", c.AuthorName);
+        });
+        var lookup = Assert.Single(target.Lookups.GetAll());
+        Assert.Equal("Target Book", lookup.Title);
+        Assert.Equal("Target Author", lookup.Authors);
+        if (hasOriginal) {
+            Assert.True(target.Service.RebuildDatabase(out _));
+            Assert.Equal(2, target.Clippings.GetAll().Count);
+            Assert.All(target.Clippings.GetAll(), c => Assert.Equal("Target Book", c.BookName));
+        }
+    }
+
+    [Fact]
+    public void ImportKmate_AppliesMappingBeforeBookContentDedup_AndKeepsOtherBooks() {
+        var target = NewMappedTarget("mapped-dedup-target.db");
+        var source = NewKmateDb("mapped-dedup-source.dat");
+        using (var connection = new SqliteConnection(DatabaseHelper.GetConnectionString(source))) {
+            connection.Open();
+            Execute(connection, "INSERT INTO clippings (key, content, bookname, authorname) VALUES ('same-book-duplicate', 'Target existing highlight', 'Book A', 'Author A')");
+            Execute(connection, "INSERT INTO clippings (key, content, bookname, authorname) VALUES ('other-book', 'Target existing highlight', 'Other Book', 'Author A')");
+        }
+        Assert.True(MappedKmateService(target.Path, source).ImportFromKmateDatabase());
+        Assert.Equal(2, target.Clippings.GetAll().Count);
+        Assert.Single(target.Clippings.GetAll(), c => c.BookName == "Target Book");
+        Assert.Single(target.Clippings.GetAll(), c => c.BookName == "Other Book");
+        Assert.DoesNotContain(target.Clippings.GetAll(), c => c.Key == "same-book-duplicate");
+    }
+
+    [Fact]
+    public void ImportKmate_FailureStillRollsBackNormalizedCandidates() {
+        var target = NewMappedTarget("mapped-atomic-target.db");
+        var beforeMappings = target.Clippings.GetBookNameMappings();
+        var source = NewKmateDb("mapped-atomic-source.dat");
+        using (var connection = new SqliteConnection(DatabaseHelper.GetConnectionString(source))) {
+            connection.Open();
+            Execute(connection, "INSERT INTO clippings (key, content, bookname, authorname) VALUES ('new-before-error', 'new content', 'Book A', 'Author A')");
+            Execute(connection, "INSERT INTO lookups (word_key, usage, title, authors, timestamp) VALUES ('en:error', 'usage', 'Book A', 'Author A', '2020-01-01 10:00:00')");
+        }
+        using (var connection = new SqliteConnection(DatabaseHelper.GetConnectionString(target.Path))) {
+            connection.Open();
+            Execute(connection, "CREATE TRIGGER reject_lookup BEFORE INSERT ON lookups BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+        }
+        Assert.False(MappedKmateService(target.Path, source).ImportFromKmateDatabase());
+        Assert.Equal("Target Book", Assert.Single(target.Clippings.GetAll()).BookName);
+        Assert.Empty(target.Lookups.GetAll());
+        Assert.Equal(beforeMappings, target.Clippings.GetBookNameMappings());
+    }
+
+    [Fact]
+    public void ImportKmate_KnownOriginalLinksDisplayNameForRowsWithoutOriginalLines() {
+        var target = NewMappedTarget("mapped-partial-target.db");
+        var source = NewKmateDb("mapped-partial-source.dat");
+        using (var connection = new SqliteConnection(DatabaseHelper.GetConnectionString(source))) {
+            connection.Open();
+            Execute(connection, "INSERT INTO clippings (key, content, bookname, authorname) VALUES ('with-line', 'first content', 'Source Display', 'Source Author'), ('without-line', 'second content', 'Source Display', 'Source Author')");
+            Execute(connection, "INSERT INTO original_clipping_lines (key, line1) VALUES ('with-line', 'Book A (Author A)')");
+            Execute(connection, "INSERT INTO lookups (word_key, title, authors, timestamp) VALUES ('en:synthetic', 'Source Display', 'Source Author', '2020-01-01 10:00:00')");
+        }
+        Assert.True(MappedKmateService(target.Path, source).ImportFromKmateDatabase());
+        Assert.Equal(3, target.Clippings.GetAll().Count);
+        Assert.All(target.Clippings.GetAll(), c => Assert.Equal("Target Book", c.BookName));
+        Assert.Equal("Target Book", Assert.Single(target.Lookups.GetAll()).Title);
+    }
+
+    [Fact]
+    public void ImportKmate_ConflictingOriginalIdentitiesRejectBeforeWriting() {
+        var target = NewMappedTarget("mapped-conflict-target.db");
+        target.Clippings.ImportBookNameMappings([new BookNameMapping("Book B", "Author B", "Other Target", null)]);
+        var source = NewKmateDb("mapped-conflict-source.dat");
+        using (var connection = new SqliteConnection(DatabaseHelper.GetConnectionString(source))) {
+            connection.Open();
+            Execute(connection, "INSERT INTO clippings (key, content, bookname, authorname) VALUES ('first', 'first content', 'Source Display', 'Source Author'), ('second', 'second content', 'Source Display', 'Source Author')");
+            Execute(connection, "INSERT INTO original_clipping_lines (key, line1) VALUES ('first', 'Book A (Author A)'), ('second', 'Book B (Author B)')");
+        }
+        Assert.False(MappedKmateService(target.Path, source).ImportFromKmateDatabase());
+        Assert.Equal("Target Book", Assert.Single(target.Clippings.GetAll()).BookName);
+        Assert.Empty(target.Lookups.GetAll());
+        Assert.Equal(2, target.Clippings.GetBookNameMappings().Count);
+    }
+
+    private (string Path, ClippingRepository Clippings, LookupRepository Lookups, Km2DatabaseService Service) NewMappedTarget(string name) {
+        var path = NewDb(name);
+        var cs = DatabaseHelper.GetConnectionString(path);
+        var clips = new ClippingRepository(cs);
+        var lookups = new LookupRepository(cs);
+        var service = new Km2DatabaseService(clips, lookups, new OriginalClippingLineRepository(cs), new SettingRepository(cs), new VocabRepository(cs));
+        var file = Path.Combine(_dir, "target-clippings.txt");
+        File.WriteAllText(file, "Book A (Author A)\n- 您在第 1 页（位置 #10-10）的标注 | 添加于 2020年1月1日星期三 上午 10:00:00\n\nTarget existing highlight\n==========\n");
+        Assert.True(service.ImportKindleClippings(file, out _));
+        Assert.True(clips.RenameBook("Book A", "Target Book", "Target Author"));
+        return (path, clips, lookups, service);
+    }
+
+    private static KmateDatabaseService MappedKmateService(string target, string source) {
+        var cs = DatabaseHelper.GetConnectionString(target);
+        return new KmateDatabaseService(new ClippingRepository(cs), new LookupRepository(cs),
+            new OriginalClippingLineRepository(cs), new VocabRepository(cs), source, cs);
+    }
 }

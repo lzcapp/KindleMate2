@@ -62,10 +62,6 @@ namespace KindleMate2.Application.Services.KM2DB {
             repository.DeleteAll();
         }
 
-        private List<Clipping> GetByBookName(string bookname) {
-            return repository.GetByBookName(bookname);
-        }
-
         public List<string> GetClippingsBookTitleList() {
             var list = new List<string>();
             var clippings = repository.GetAll();
@@ -96,18 +92,7 @@ namespace KindleMate2.Application.Services.KM2DB {
         }
 
         public bool RenameBook(string originBookname, string bookname, string authorname) {
-            var clippings = GetByBookName(originBookname);
-            var result = 0;
-            foreach (Clipping clipping in clippings) {
-                clipping.BookName = bookname;
-                if (!string.IsNullOrWhiteSpace(authorname)) {
-                    clipping.AuthorName = authorname;
-                }
-                if (repository.Update(clipping)) {
-                    result++;
-                }
-            }
-            return result > 0;
+            return repository.RenameBook(originBookname, bookname, authorname);
         }
 
         public bool ClippingsToMarkdown(string filePath, string bookName = "") {

@@ -195,12 +195,34 @@ namespace KindleMate2.Infrastructure.Helpers {
         }
 
         /// <summary>
-        /// 新库的建表脚本集合。新库由这里一次建全(含 <c>[schema_migration]</c> 审计表)。
+        /// 来源名称映射表的唯一建表脚本，供新库与老库补表共用。
         /// </summary>
+        private const string BookNameMappingTableScript = """
+            CREATE TABLE IF NOT EXISTS [book_name_mappings] (
+                [source_title] TEXT NOT NULL,
+                [source_author] TEXT NOT NULL DEFAULT '',
+                [target_title] TEXT NOT NULL,
+                [target_author] TEXT,
+                PRIMARY KEY ([source_title], [source_author])
+            );
+            """;
+
+        /// <summary>给当前格式老库补来源名称映射表；纯加表，保持 schema 版本不变。</summary>
+        public static void EnsureBookNameMappingsSchemaIfNeeded(string filePath) {
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath)) return;
+            using var connection = new SqliteConnection(GetConnectionString(filePath));
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = BookNameMappingTableScript;
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>新库的建表脚本集合，包含审计表与来源名称映射表。</summary>
         private static List<string> GetTableCreationScripts() {
             return [
                 // schema 版本审计表放最前:它是版本机制的载体,先于业务表建立。
                 SchemaMigrationTableScript,
+                BookNameMappingTableScript,
 
                 @"
                 CREATE TABLE IF NOT EXISTS [clippings] (

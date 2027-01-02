@@ -6,6 +6,104 @@ using Microsoft.Data.Sqlite;
 
 namespace KindleMate2.Infrastructure.Repositories.KM2DB {
     public class ClippingRepository(string connectionString) : IClippingRepository {
+        public List<BookNameMapping> GetBookNameMappings(bool allowMissingTable = false) {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            // 只有读取旧格式源库时允许缺表；损坏的表、连接错误等不能当作「没有映射」。
+            if (allowMissingTable) {
+                using var probe = connection.CreateCommand();
+                probe.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'book_name_mappings'";
+                if (Convert.ToInt64(probe.ExecuteScalar()) == 0) return [];
+            }
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT source_title, source_author, target_title, target_author FROM book_name_mappings";
+            using var reader = command.ExecuteReader();
+            var mappings = new List<BookNameMapping>();
+            while (reader.Read()) {
+                mappings.Add(new BookNameMapping(reader.GetString(0), reader.GetString(1), reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3)));
+            }
+            return mappings;
+        }
+
+        public void ImportBookNameMappings(IEnumerable<BookNameMapping> mappings, IEnumerable<Clipping>? renamedClippings = null) {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO book_name_mappings (source_title, source_author, target_title, target_author)
+                VALUES (@title, @author, @target, @targetAuthor)
+                ON CONFLICT(source_title, source_author) DO NOTHING;
+                """;
+            var title = command.Parameters.Add("@title", SqliteType.Text);
+            var author = command.Parameters.Add("@author", SqliteType.Text);
+            var target = command.Parameters.Add("@target", SqliteType.Text);
+            var targetAuthor = command.Parameters.Add("@targetAuthor", SqliteType.Text);
+            foreach (var mapping in mappings) {
+                title.Value = mapping.SourceTitle;
+                author.Value = mapping.SourceAuthor;
+                target.Value = (object?)mapping.TargetTitle ?? DBNull.Value;
+                targetAuthor.Value = (object?)mapping.TargetAuthor ?? DBNull.Value;
+                command.ExecuteNonQuery();
+            }
+            // 映射和目标库已有标注的改名一起提交，不能留下「映射已变、显示名没变」的状态。
+            command.Parameters.Clear();
+            command.CommandText = "UPDATE clippings SET bookname = @title, authorname = @author WHERE key = @key";
+            var bookTitle = command.Parameters.Add("@title", SqliteType.Text);
+            var bookAuthor = command.Parameters.Add("@author", SqliteType.Text);
+            var key = command.Parameters.Add("@key", SqliteType.Text);
+            foreach (var clipping in renamedClippings ?? []) {
+                bookTitle.Value = (object?)clipping.BookName ?? DBNull.Value;
+                bookAuthor.Value = (object?)clipping.AuthorName ?? DBNull.Value;
+                key.Value = clipping.Key;
+                command.ExecuteNonQuery();
+            }
+            transaction.Commit();
+        }
+
+        public bool RenameBook(string oldName, string newName, string newAuthor) {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.Parameters.AddWithValue("@old", oldName);
+            command.Parameters.AddWithValue("@new", newName);
+            command.Parameters.AddWithValue("@author", string.IsNullOrWhiteSpace(newAuthor) ? DBNull.Value : newAuthor);
+
+            // 不存在的书不能留下会影响未来导入的映射。
+            command.CommandText = "SELECT COUNT(*) FROM clippings WHERE bookname = @old";
+            if (Convert.ToInt64(command.ExecuteScalar()) == 0) return false;
+
+            // 连续改名直接更新所有来源的目标，不形成 A → B → C 链；空作者保留上次整理值。
+            command.CommandText = """
+                UPDATE book_name_mappings
+                SET target_title = @new, target_author = COALESCE(@author, target_author)
+                WHERE target_title = @old;
+                INSERT INTO book_name_mappings (source_title, source_author, target_title, target_author)
+                SELECT DISTINCT bookname, COALESCE(authorname, ''), @new, @author
+                FROM clippings WHERE bookname = @old
+                ON CONFLICT(source_title, source_author) DO UPDATE
+                SET target_title = excluded.target_title,
+                    target_author = COALESCE(excluded.target_author, book_name_mappings.target_author);
+                UPDATE clippings SET bookname = @new, authorname = COALESCE(@author, authorname)
+                WHERE bookname = @old;
+                """;
+            command.ExecuteNonQuery();
+            transaction.Commit();
+            return true;
+        }
+
+        public void ClearBookNameMappings() {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM book_name_mappings";
+            command.ExecuteNonQuery();
+        }
+
         public Clipping? GetByKey(string key) {
             using var connection = new SqliteConnection(connectionString);
             connection.Open();

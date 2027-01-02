@@ -23,6 +23,7 @@ public sealed class SchemaIntegrityTests : IDisposable {
 
     /// <summary>建表脚本里声明的全部表,按脚本顺序 —— 与 <c>DatabaseHelper.GetTableCreationScripts()</c> 一致。</summary>
     private static readonly string[] AllExpectedTables = [
+        "book_name_mappings",
         "clippings", "lookups", "original_clipping_lines", "settings", "vocab", "import_batches",
     ];
 
@@ -111,11 +112,13 @@ public sealed class SchemaIntegrityTests : IDisposable {
         // 老式:UNIQUE 只在 timestamp 一列(触发 MigrateLookupsSchemaIfNeeded 重建)
         Exec(legacy, "CREATE TABLE lookups (word_key TEXT, usage TEXT, title TEXT, authors TEXT, timestamp TEXT, CONSTRAINT [uq_lookups_timestamp] UNIQUE ([timestamp]));");
         Exec(legacy, "DROP TABLE import_batches;");
+        Exec(legacy, "DROP TABLE book_name_mappings;");
 
         // 启动顺序(与 MainWindowViewModel.PrepareDatabaseAsync 一致)
         DatabaseHelper.MigrateSchemaIfNeeded(legacy);
         DatabaseHelper.MigrateLookupsSchemaIfNeeded(legacy);
         DatabaseHelper.EnsureSoftDeleteSchemaIfNeeded(legacy);
+        DatabaseHelper.EnsureBookNameMappingsSchemaIfNeeded(legacy);
         DatabaseHelper.EnsureIndexesIfNeeded(legacy);
 
         // 表齐(结构完整)
@@ -124,6 +127,7 @@ public sealed class SchemaIntegrityTests : IDisposable {
         // 两表列集与新建库一致(顺序无关 —— 查询都用显式列名)
         Assert.Equal(ColumnNames(_db, "vocab"), ColumnNames(legacy, "vocab"));
         Assert.Equal(ColumnNames(_db, "lookups"), ColumnNames(legacy, "lookups"));
+        Assert.Equal(ColumnNames(_db, "book_name_mappings"), ColumnNames(legacy, "book_name_mappings"));
     }
 
     /// <summary>
